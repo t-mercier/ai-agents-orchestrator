@@ -20,7 +20,7 @@
 >
 > **AI Agents Orchestrator gives every session a memory it keeps** — a `notes.md` beside its code, a folder of knowledge notes the agent writes into as it learns, and a skill proposal whenever it learns a procedure. Nothing becomes active until you have seen the exact wording and said yes. And every session in one window: live status, the work in progress, and a terminal for each. Local-first, read-only on your session data, and silent on the network until you press **Sync** or **Close**.
 >
-> **New in 0.26:** Brutus updates a session's notes when you ask him to, and answers a request to archive, close, pause, sync or resume a session with a button that does nothing until you click it.
+> **New in 0.28:** tell Brutus what each session should do next ("for A, launch the tests; tell B the PR is merged") and he proposes one **Send to** button per session. Your click sends the message to that session's agent, opening the session first if needed.
 
 ## TL;DR — how you're meant to use it
 
@@ -456,7 +456,7 @@ Under the hood each import runs `/import-session`, which writes the `notes.md` a
 > [!NOTE]
 > ## What's new
 >
-> - 💬 **Brutus, the one you ask** — *what's waiting on me?*, *brief me on FEAT-1842*, *what did I decide last week?* From the bubble, a docked panel or **⌘K**. He answers with the sessions as clickable chips, remembers what you tell him, updates a session's notes when you ask, and proposes archive, close, sync or a board move as a button you click. Name him and pick his style in **Settings → AI Companion**.
+> - 💬 **Brutus, the one you ask** — *what's waiting on me?*, *brief me on FEAT-1842*, *what did I decide last week?* From the bubble, a docked panel or **⌘K**. He answers with the sessions as clickable chips, remembers what you tell him, updates a session's notes when you ask, proposes archive, close, sync or a board move as a button you click, and passes your instructions on to a session when you click **Send to**. Name him and pick his style in **Settings → AI Companion**.
 > - ↕ **Order, group and sort every tab** — groups and drag-to-order now work on Closed and Archived too, and **Sort** orders each category by last update or ticket number.
 > - ⟳ **Sync realigns a session with reality** — one button: ticket statuses read from your tracker, and any pull request opened since the last checkpoint attached. **Sync all**, in the titlebar, does it for every open session at once — one `gh` batch, then the agents one at a time. Nothing runs in the background.
 > - 🔀 **Pull requests carry their state** — open, merged, closed or draft, on the card and spelled out with each PR's title in the detail panel.

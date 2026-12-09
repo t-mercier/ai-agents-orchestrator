@@ -111,7 +111,8 @@ mod tests {
     fn the_prompt_teaches_every_action_marker_and_never_claims_one_done() {
         let p = prompt_text();
         for m in ["[[action:archive:", "[[action:close:", "[[action:pause:", "[[action:sync:", "[[action:resume:",
-                  "[[action:board:<session name>:<column>]]", "[[action:new:<category>]]"] {
+                  "[[action:board:<session name>:<column>]]", "[[action:new:<category>]]",
+                  "[[action:tell:<session name>|<message>]]"] {
             assert!(p.contains(m), "the prompt lacks {m}");
         }
         assert!(p.contains("say that you are proposing it") && p.contains("Never say it is done."));

@@ -318,6 +318,7 @@
     }
     if (a.verb === 'new') window.openNewSession(r.category)
     else if (a.verb === 'board') { A.run.board(r.session, r.column); render() }
+    else if (a.verb === 'tell') A.run.tell(r.session, a.arg, say)
     else A.run[a.verb](r.session)
   }
   // A session chip opens that session, the way a click on its card does, and shows where

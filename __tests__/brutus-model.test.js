@@ -120,6 +120,31 @@ describe('ticket and PR references', () => {
   })
 })
 
+describe('a message proposed for a session', () => {
+  const sessions = [{ name: 'api: v2', notesPath: '/a.md' }]
+  const why = { tell: () => '' }
+  const resolve = (body) => B.resolveAction(B.parseAction(body), { sessions, why })
+
+  test('the message follows the first bar and may hold colons and bars', () => {
+    expect(B.parseAction('tell:api: v2|merge it: then ping | me')).toEqual({ verb: 'tell', name: 'api: v2', arg: 'merge it: then ping | me' })
+    expect(resolve('tell:api: v2|go')).toMatchObject({ ok: true, label: 'Send to api: v2' })
+  })
+
+  test('a marker with no message, or one too long, gives a disabled button', () => {
+    expect(resolve('tell:api: v2')).toMatchObject({ ok: false, why: 'No message given' })
+    expect(resolve('tell:api: v2|  ')).toMatchObject({ ok: false, why: 'No message given' })
+    expect(resolve('tell:api: v2|' + 'x'.repeat(2001))).toMatchObject({ ok: false, why: 'The message is over 2000 characters' })
+  })
+
+  test("the app's own rule still decides, and the button carries the message", () => {
+    expect(B.resolveAction(B.parseAction('tell:api: v2|go'), { sessions, why: { tell: () => 'It runs in another terminal' } }))
+      .toMatchObject({ ok: false, why: 'It runs in another terminal' })
+    const html = B.renderAnswer('Je propose : [[action:tell:api: v2|merge <now>]]', sessions, '', { why })
+    expect(html).toContain('data-bru-action="tell"')
+    expect(html).toContain('data-bru-arg="merge &lt;now&gt;"')
+  })
+})
+
 describe('proposed actions', () => {
   const columns = [{ id: 'todo', name: 'To do' }, { id: 'review', name: 'To review' }, { id: 'old', name: 'Old', hidden: true }]
   // Each verb applies to the stale session only, as the app's own rules would say.

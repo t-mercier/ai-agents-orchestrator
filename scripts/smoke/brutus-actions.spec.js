@@ -91,3 +91,43 @@ test('a failed re-read on a click does nothing and says so', async ({ page }) =>
   await expect(page.locator('.bru-panel.v-A .bru-err').last()).toHaveText('Could not read the sessions, nothing was done.')
   await expect(page.locator('#confirm-modal')).toBeHidden()
 })
+
+// A message he proposes for a session is typed into its open terminal once the user confirms,
+// as a paste then Enter; Cancel types nothing.
+test('a proposed message is typed into the open terminal only after Send', async ({ page }) => {
+  await answer(page, 'I propose: [[action:tell:legacy-export|merge it, then move the ticket to Done]]')
+  await page.evaluate(() => {
+    window.__TYPED__ = []
+    window.liveTerminalKeyFor = () => 'term-legacy'
+    window.api.ptyInput = (key, data) => { window.__TYPED__.push([key, data]) }
+  })
+  const btn = page.locator('.bru-act[data-bru-action="tell"]')
+  await expect(btn).toHaveText('Send to legacy-export')
+  await btn.click()
+  await expect(page.locator('#confirm-title')).toHaveText('Send to session')
+  await page.locator('#confirm-cancel').click()
+  expect(await page.evaluate(() => window.__TYPED__.length)).toBe(0)
+
+  await btn.click()
+  await page.locator('#confirm-ok').click()
+  await expect.poll(() => page.evaluate(() => window.__TYPED__.length)).toBe(2)
+  const typed = await page.evaluate(() => window.__TYPED__)
+  expect(typed.every(([k]) => k === 'term-legacy')).toBe(true)
+  expect(typed[0][1]).toContain('merge it, then move the ticket to Done')
+  await expect(page.locator('.bru-panel.v-A')).toContainText('Sent to legacy-export.')
+})
+
+test('a message for a session running in another terminal is disabled with the reason', async ({ page }) => {
+  await page.goto('/index.html')
+  await page.waitForFunction(() => window.__SHOT_READY__ === true, { timeout: 15_000 })
+  await page.evaluate(() => {
+    try { localStorage.removeItem('csm.brutusLog') } catch {}
+    window.liveTerminalKeyFor = () => null
+    window.isSessionLive = () => true
+    window.__BRUTUS_SCRIPT__ = { reads: [], text: '[[action:tell:legacy-export|go]]' }
+    window.CSMBrutusUI.setHome('bubble')
+  })
+  await page.locator('.bru-panel.v-A textarea').fill('tell it')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.bru-act[data-bru-action="tell"]')).toHaveAttribute('title', 'It runs in another terminal, which the app cannot type into')
+})

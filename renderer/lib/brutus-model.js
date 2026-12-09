@@ -67,16 +67,22 @@
   }
 
   // An action he proposes: `[[action:<verb>:<session name>]]`, `[[action:board:<session
-  // name>:<column>]]` or `[[action:new:<category>]]`. He never runs it; the app draws a
+  // name>:<column>]]`, `[[action:tell:<session name>|<message>]]` or `[[action:new:<category>]]`. He never runs it; the app draws a
   // button and the person clicks it, which goes through the app's own control for that
   // action, confirmation included. The session is resolved by its exact name, as a chip is.
   const ACTION = /\[\[action:([^\]\n]*)\]\]/g
-  const VERBS = { archive: 'Archive', close: 'Close', pause: 'Pause', sync: 'Sync', resume: 'Resume', board: 'Move', new: 'New session' }
+  const VERBS = { archive: 'Archive', close: 'Close', pause: 'Pause', sync: 'Sync', resume: 'Resume', board: 'Move', tell: 'Send to', new: 'New session' }
+  const MAX_TELL = 2000
   function parseAction(body) {
     const parts = String(body || '').split(':')
     const verb = parts[0].trim().toLowerCase()
     const rest = parts.slice(1)
     if (verb === 'new') return { verb, name: '', arg: rest.join(':').trim() }
+    // The message follows the first `|`: a session name holds none, a message may hold colons.
+    if (verb === 'tell') {
+      const body = rest.join(':'); const bar = body.indexOf('|')
+      return bar < 0 ? { verb, name: body.trim(), arg: '' } : { verb, name: body.slice(0, bar).trim(), arg: body.slice(bar + 1).trim() }
+    }
     // The column is the last part: a session name may hold a colon, a column id does not.
     if (verb === 'board' && rest.length > 1) return { verb, name: rest.slice(0, -1).join(':').trim(), arg: rest[rest.length - 1].trim() }
     return { verb, name: rest.join(':').trim(), arg: '' }
@@ -104,6 +110,8 @@
     const label = `${VERBS[a.verb]} ${a.name}${a.verb === 'board' && a.arg ? ` to ${a.arg}` : ''}`
     if (!a.name || !session) return { ok: false, label, why: `No session named "${a.name}"` }
     if (distinct > 1) return { ok: false, label, why: `More than one session is named ${a.name}` }
+    if (a.verb === 'tell' && !a.arg) return { ok: false, label, why: 'No message given' }
+    if (a.verb === 'tell' && a.arg.length > MAX_TELL) return { ok: false, label, why: `The message is over ${MAX_TELL} characters` }
     if (a.verb === 'board') {
       const col = (c.columns || []).find(x => x.id === a.arg) ||
         (c.columns || []).find(x => String(x.name || '').toLowerCase() === a.arg.toLowerCase())

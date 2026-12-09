@@ -10,6 +10,14 @@ and this project aims to follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.28.0] - 2026-12-09
+### Added
+- **Brutus passes your instructions on to a session.** Tell him what a session should do
+  next and he proposes a **Send to** button with the message. After you confirm, the app
+  types it into that session's terminal, opening the session first when it is not. It waits
+  while the session is working or waiting on your answer, and gives up after 30 minutes.
+  A session running in another terminal cannot receive it, and the button says so.
+
 ## [0.27.1] - 2026-11-18
 ### Fixed
 - **Brutus knows what he can do after an update.** He kept answering that he could only

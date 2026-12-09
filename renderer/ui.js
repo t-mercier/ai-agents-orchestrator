@@ -313,6 +313,10 @@ const whyNot = {
   sync: (s) => !(prLinksOf(s).length || ticketsOf(s).length) ? 'This session has no ticket and no pull request'
     : s.notesPath && notesInFlight.has(s.notesPath) ? BUSY_WHY : '',
   resume: (s) => s.collab ? COLLAB_WHY : canResume(s) ? '' : 'No conversation to resume: restart it from its notes instead',
+  tell: (s) => s.collab ? COLLAB_WHY
+    : pinTerminalKey(s) ? ''
+    : window.isSessionLive && window.isSessionLive(s.sessionId) ? 'It runs in another terminal, which the app cannot type into'
+    : canResume(s) ? '' : 'No conversation to resume: restart it from its notes first',
 }
 
 function closeBtn(s) {
@@ -2215,6 +2219,57 @@ function archiveSessionFlow(notes, name) {
   })
 }
 
+// Send a message Brutus proposed to a session, once the user has confirmed it. A session
+// with no terminal open is resumed in the app's own terminal first. The message is typed
+// only when the session is free: never inside a turn, never as the answer to a question it
+// is waiting on, and not in the first seconds of a terminal, before claude reads input.
+// `say` reports the outcome in Brutus's chat.
+const TELL_SETTLE_MS = 8000
+const TELL_GIVE_UP_MS = 30 * 60 * 1000
+const tellsPending = new Set()
+function tellSession(s, message, say) {
+  const name = s.name || 'this session'
+  const id = s.notesPath || s.sessionId || ''
+  const note = say || (() => {})
+  if (tellsPending.has(id)) return note(`A message to ${name} is already waiting to be sent.`)
+  if (!window.confirmAction) return
+  window.confirmAction({
+    title: 'Send to session',
+    body: `Send this to "${name}"?\n\n${message}`,
+    confirmLabel: 'Send',
+  }).then(choice => {
+    if (choice !== 'confirm') return
+    const open = pinTerminalKey(s)
+    if (!open) {
+      unarchiveOnResume(s.notesPath || '')
+      toListForEmbedded()
+      window.toggleEmbeddedTerminal(s.sessionId, s.cwd || '', '', s.notesPath || '')
+    }
+    tellsPending.add(id)
+    const started = Date.now()
+    let seen = open ? started - TELL_SETTLE_MS : 0
+    const tick = () => {
+      const cur = (window._lastSessions || []).find(x => (s.notesPath && x.notesPath === s.notesPath) || x.sessionId === s.sessionId) || s
+      const key = pinTerminalKey(cur)
+      if (key && !seen) seen = Date.now()
+      const status = cur.state === 'active' ? (cur.status || 'idle') : ''
+      if (key && Date.now() - seen >= TELL_SETTLE_MS && status !== 'busy' && status !== 'waiting') {
+        tellsPending.delete(id)
+        typeIntoTerminal(key, message)
+        return note(`Sent to ${name}.`)
+      }
+      if (Date.now() - started > TELL_GIVE_UP_MS) {
+        tellsPending.delete(id)
+        return note(`Not sent to ${name}: it was not free within 30 minutes.`)
+      }
+      setTimeout(tick, 2000)
+    }
+    const now = s.state === 'active' ? (s.status || 'idle') : ''
+    if (open && (now === 'busy' || now === 'waiting')) note(`${name} is busy or waiting on you: the message goes as soon as it is free.`)
+    tick()
+  })
+}
+
 window.CSMSessionActions = {
   why: whyNot,
   run: {
@@ -2224,6 +2279,7 @@ window.CSMSessionActions = {
     sync: (s) => syncSession({ notes: s.notesPath || '', cwd: s.cwd || '', known: prLinksOf(s) }),
     resume: (s) => routeResume(s.sessionId, s.cwd || '', s.notesPath || ''),
     board: (s, columnId) => moveOnBoard(sessionKey(s), columnId),
+    tell: (s, message, say) => tellSession(s, message, say),
   },
 }
 
