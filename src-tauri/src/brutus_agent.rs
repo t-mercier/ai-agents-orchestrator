@@ -117,6 +117,7 @@ mod tests {
             assert!(p.contains(m), "the prompt lacks {m}");
         }
         assert!(p.contains("say that you are proposing it") && p.contains("Never say it is done."));
+        assert!(p.contains("A REVIEW session is done once its pull request is merged or closed."));
     }
 
     #[test]

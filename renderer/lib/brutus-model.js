@@ -139,7 +139,13 @@
   function actionButton(a, ctx) {
     const r = resolveAction(a, ctx)
     const attrs = `data-bru-action="${esc(a.verb)}" data-bru-target="${esc(a.name)}" data-bru-arg="${esc(a.arg)}"`
-    return `<button type="button" class="bru-act" ${attrs}${r.ok ? '' : ` disabled title="${esc(r.why)}"`}>${esc(r.label)}</button>`
+    const button = `<button type="button" class="bru-act" ${attrs}${r.ok ? '' : ` disabled title="${esc(r.why)}"`}>${esc(r.label)}</button>`
+    // A session started in one click: the recap comes from the marker itself, so what the
+    // person checks is exactly what the button starts, whatever his text says.
+    if (a.verb !== 'new' || !a.arg.includes('|')) return button
+    const [category, title = '', link = '', ticket = ''] = a.arg.split('|').map(x => x.trim())
+    const line = (k, v) => `<span class="bru-recap-k">${k}</span><span class="bru-recap-v">${v ? esc(v) : '—'}</span>`
+    return `<span class="bru-recap">${line('Category', category)}${line('Title', title)}${line('Link', link)}${line('Ticket', ticket)}</span>${button}`
   }
 
   // Markers are taken out before the text is escaped and formatted, and their buttons put

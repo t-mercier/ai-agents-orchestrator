@@ -2404,6 +2404,10 @@ body.bru-resizing .layout { transition: none; }
   color: var(--text-primary); background: rgba(var(--tint), 0.06); border: 1px solid var(--accent);
   border-radius: 7px; padding: 3px 10px; cursor: pointer; }
 .bru-act:hover:not(:disabled) { background: var(--accent); color: var(--on-accent); }
+.bru-recap { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 6px 0 4px; padding: 6px 10px;
+  border: 1px solid var(--card-border); border-radius: 8px; font-size: 12px; }
+.bru-recap-k { color: var(--text-tertiary); }
+.bru-recap-v { overflow-wrap: anywhere; }
 .bru-act:disabled { border-color: var(--card-border); color: var(--text-tertiary); cursor: not-allowed; }
 
 /* A collab's thread in the detail panel: one row per turn, a review's findings under it. */

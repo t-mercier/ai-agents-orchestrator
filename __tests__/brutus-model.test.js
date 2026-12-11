@@ -210,6 +210,10 @@ describe('proposed actions', () => {
     expect(resolve('new:BUG|t||not a key')).toMatchObject({ ok: false, why: '"not a key" is not a ticket key' })
     expect(resolve('new:NOPE|t')).toMatchObject({ ok: false, why: 'No category named "NOPE"' })
     expect(resolve('new:BUG')).not.toHaveProperty('start')
+    const html = render('[[action:new:BUG|r PR 81||PROJ-12]]')
+    expect(html).toContain('<span class="bru-recap-k">Title</span><span class="bru-recap-v">r PR 81</span>')
+    expect(html).toContain('<span class="bru-recap-k">Link</span><span class="bru-recap-v">—</span>')
+    expect(render('[[action:new:BUG]]')).not.toContain('bru-recap')
   })
   test('a marker inside a code span stays literal text', () => {
     const html = render('Write `[[action:close:legacy-export]]` to propose it.')

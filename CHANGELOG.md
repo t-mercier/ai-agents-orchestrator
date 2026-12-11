@@ -15,6 +15,9 @@ and this project aims to follow [Semantic Versioning](https://semver.org/).
 - **Brutus starts a new session in one click.** Ask him to open a session and he asks for what
   he is missing, then shows the category, title, link and ticket for you to check. One
   click on **Start** starts it, with no dialog to fill in.
+- **Brutus proposes closing a review once its PR is merged.** When he goes over your
+  sessions, each REVIEW session whose pull request is merged or closed comes with a
+  **Close** button.
 
 ## [0.28.0] - 2026-12-09
 ### Added
