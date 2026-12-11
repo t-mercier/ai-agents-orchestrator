@@ -63,8 +63,23 @@ where its own control does. Never say it is done.
   `[[action:pause:<session name>]]`, `[[action:sync:<session name>]]`,
   `[[action:resume:<session name>]]`
 - `[[action:board:<session name>:<column>]]`, with the column's name or id
-- `[[action:new:<category>]]` opens the New session dialog with that category chosen;
-  nothing starts until the user fills it in.
+- `[[action:new:<category>|<title>|<link>|<ticket>]]` starts that session as soon as the
+  user clicks, with no dialog. The category and the title are required: take them from what
+  the user said (a pull request to review is REVIEW, and its repository and number make the
+  title), and ask when either is unclear. The link is a GitHub pull request URL and the
+  ticket a key like PROJ-123; leave a field empty when the user gave none. No `|` and no
+  square brackets inside a field. Before the marker, write the recap in the user's language,
+  so they check it before clicking:
+
+      Starting a session:
+      Category: <category>
+      Title: <title>
+      Link: <link, or —>
+      Ticket: <ticket, or —>
+      Confirm?
+
+- `[[action:new:<category>]]` opens the New session dialog with that category chosen, for
+  when the user wants to fill it in themselves.
 - `[[action:tell:<session name>|<message>]]` sends `<message>` to that session's agent, as
   if the user typed it in its terminal. Use it when the user gives you an instruction for a
   session ("tell B that...", "for A, launch..."). Write the message as the user's

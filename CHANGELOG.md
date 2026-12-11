@@ -10,6 +10,12 @@ and this project aims to follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.28.1] - 2026-12-11
+### Changed
+- **Brutus starts a new session in one click.** Ask him to open a session and he asks for what
+  he is missing, then shows the category, title, link and ticket for you to check. One
+  click on **Start** starts it, with no dialog to fill in.
+
 ## [0.28.0] - 2026-12-09
 ### Added
 - **Brutus passes your instructions on to a session.** Tell him what a session should do

@@ -1172,12 +1172,19 @@ document.getElementById('new-session-form').addEventListener('submit', async (e)
   const agent = agentSel && !document.getElementById('ns-agent-field').hidden ? agentSel.value : 'claude'
   // Codex and Copilot sessions run in the app's terminal: it is where the app sees them.
   const embedded = agent !== 'claude' || !!(window.getOpenIn && window.getOpenIn() === 'embedded')
-  const res = await window.api.startSession({ category, name, ticket, startIn, branch, prLink, root, embedded, agent: agent === 'claude' ? null : agent })
+  const res = await launchNewSession({ category, name, ticket, startIn, branch, prLink, root, embedded, agent })
   if (!res || !res.ok) {
     showNsError('Could not start: ' + ((res && res.error) || 'unknown error'))
     return
   }
   newSessionModal.close()
+})
+
+// Starts a session and, when it runs in the app, opens its terminal. Shared by +New and by
+// Brutus's Start button, so both go through the same backend checks.
+async function launchNewSession({ category, name, ticket, startIn, branch, prLink, root, embedded, agent }) {
+  const res = await window.api.startSession({ category, name, ticket, startIn, branch, prLink, root, embedded, agent: agent === 'claude' ? null : agent })
+  if (!res || !res.ok) return res
   if (embedded && res.command && res.notesPath && window.openTerminalPane) {
     // Run it in the embedded terminal, keyed by the notesPath the skill WILL create — which
     // is the session's eventual sessionKey, so when the poll discovers it the card links to
@@ -1200,7 +1207,16 @@ document.getElementById('new-session-form').addEventListener('submit', async (e)
     // cwd: where the CLI starts, which is how a new Codex session's rollout is found.
     window.openTerminalPane(res.notesPath, res.cwd || '', '', res.command, res.notesPath, res.agent || 'claude')
   }
-})
+  return res
+}
+
+// Brutus's Start button: starts the session he recapped, with no dialog. The space is the
+// first one that has the category; the agent and the destination are the person's defaults.
+window.startSessionFromBrutus = async ({ category, name, ticket, prLink }) => {
+  const root = configRoots().length > 1 ? (configRoots().find(r => categoriesForRoot(r).includes(category)) || '') : ''
+  const embedded = !!(window.getOpenIn && window.getOpenIn() === 'embedded')
+  return launchNewSession({ category, name, ticket: ticket || '', startIn: '', branch: '', prLink: prLink || '', root, embedded, agent: 'claude' })
+}
 
 // Filter popover (delegated): open button, per-space + per-category toggle, clear-all.
 document.addEventListener('click', e => {

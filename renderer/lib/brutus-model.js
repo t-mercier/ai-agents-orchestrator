@@ -67,12 +67,14 @@
   }
 
   // An action he proposes: `[[action:<verb>:<session name>]]`, `[[action:board:<session
-  // name>:<column>]]`, `[[action:tell:<session name>|<message>]]` or `[[action:new:<category>]]`. He never runs it; the app draws a
+  // name>:<column>]]`, `[[action:tell:<session name>|<message>]]` or `[[action:new:<category>[|<title>|<link>|<ticket>]]]`. He never runs it; the app draws a
   // button and the person clicks it, which goes through the app's own control for that
   // action, confirmation included. The session is resolved by its exact name, as a chip is.
   const ACTION = /\[\[action:([^\]\n]*)\]\]/g
   const VERBS = { archive: 'Archive', close: 'Close', pause: 'Pause', sync: 'Sync', resume: 'Resume', board: 'Move', tell: 'Send to', new: 'New session' }
   const MAX_TELL = 2000
+  const PR_URL = /^https:\/\/github\.com\/[^/\s]+\/[^/\s]+\/pull\/\d+\/?$/
+  const TICKET = /^[A-Za-z][A-Za-z0-9]*-\d+$/
   function parseAction(body) {
     const parts = String(body || '').split(':')
     const verb = parts[0].trim().toLowerCase()
@@ -98,9 +100,16 @@
       return { ok: false, label: 'Unknown action', why: `"${(a && a.verb) || ''}" is not an action the app has` }
     }
     if (a.verb === 'new') {
-      const label = a.arg ? `New ${a.arg} session` : 'New session'
-      if (!(c.categories || []).includes(a.arg)) return { ok: false, label, why: a.arg ? `No category named "${a.arg}"` : 'No category given' }
-      return { ok: true, label, category: a.arg }
+      // `<category>` alone opens the dialog; `<category>|<title>|<link>|<ticket>` starts
+      // that session at once, after the recap he wrote above the button.
+      const [category, title = '', link = '', ticket = ''] = a.arg.split('|').map(x => x.trim())
+      const start = !!title
+      const label = start ? `Start ${title}` : category ? `New ${category} session` : 'New session'
+      if (!(c.categories || []).includes(category)) return { ok: false, label, why: category ? `No category named "${category}"` : 'No category given' }
+      if (!start) return { ok: true, label, category }
+      if (link && !PR_URL.test(link)) return { ok: false, label, why: 'The link is not a GitHub pull request' }
+      if (ticket && !TICKET.test(ticket)) return { ok: false, label, why: `"${ticket}" is not a ticket key` }
+      return { ok: true, label, category, start: { category, name: title, prLink: link, ticket: ticket.toUpperCase() } }
     }
     // Every distinct session with that name: with two, a click would act on whichever came
     // first, so the button refuses instead.

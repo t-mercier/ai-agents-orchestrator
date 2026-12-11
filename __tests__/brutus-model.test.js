@@ -202,6 +202,15 @@ describe('proposed actions', () => {
     expect(resolve('new:NOPE')).toMatchObject({ ok: false, why: 'No category named "NOPE"' })
     expect(render('[[action:new:BUG]]')).toContain('data-bru-action="new" data-bru-target="" data-bru-arg="BUG">New BUG session</button>')
   })
+  test('new with a title starts that session directly, after checking its fields', () => {
+    const pr = 'https://github.com/o/r/pull/81'
+    expect(resolve(`new:BUG|r PR 81|${pr}|proj-12`)).toMatchObject({ ok: true, label: 'Start r PR 81', start: { category: 'BUG', name: 'r PR 81', prLink: pr, ticket: 'PROJ-12' } })
+    expect(resolve('new:BUG|only a title')).toMatchObject({ ok: true, start: { name: 'only a title', prLink: '', ticket: '' } })
+    expect(resolve('new:BUG|t|https://example.com/x')).toMatchObject({ ok: false, why: 'The link is not a GitHub pull request' })
+    expect(resolve('new:BUG|t||not a key')).toMatchObject({ ok: false, why: '"not a key" is not a ticket key' })
+    expect(resolve('new:NOPE|t')).toMatchObject({ ok: false, why: 'No category named "NOPE"' })
+    expect(resolve('new:BUG')).not.toHaveProperty('start')
+  })
   test('a marker inside a code span stays literal text', () => {
     const html = render('Write `[[action:close:legacy-export]]` to propose it.')
     expect(html).not.toContain('<button')

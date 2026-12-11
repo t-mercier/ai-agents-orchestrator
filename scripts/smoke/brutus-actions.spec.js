@@ -55,6 +55,17 @@ test('a proposed new session opens the dialog with its category chosen, and star
   expect(await page.evaluate(() => window.__LAUNCHED__)).toBe(0)
 })
 
+test('a proposed session with a title starts on click, with no dialog', async ({ page }) => {
+  await answer(page, 'Starting a session: [[action:new:BUG|r PR 81|https://github.com/o/r/pull/81|PROJ-12]]')
+  await page.evaluate(() => { window.__STARTS__ = []; window.api.startSession = async (o) => { window.__STARTS__.push(o); return { ok: false, error: 'stubbed' } } })
+  await page.locator('.bru-act[data-bru-action="new"]').click()
+  await expect(page.locator('.bru-panel.v-A .bru-err').last()).toHaveText('Could not start r PR 81: stubbed.')
+  await expect(page.locator('#new-session-modal')).toBeHidden()
+  const starts = await page.evaluate(() => window.__STARTS__)
+  expect(starts).toHaveLength(1)
+  expect(starts[0]).toMatchObject({ category: 'BUG', name: 'r PR 81', prLink: 'https://github.com/o/r/pull/81', ticket: 'PROJ-12', startIn: '', branch: '' })
+})
+
 // The lists his buttons are checked against are read again after the app changes a
 // session: one closed after launch can be archived from his next answer without a restart.
 test('a session closed after launch is archivable from his next answer', async ({ page }) => {

@@ -112,6 +112,7 @@ mod tests {
         let p = prompt_text();
         for m in ["[[action:archive:", "[[action:close:", "[[action:pause:", "[[action:sync:", "[[action:resume:",
                   "[[action:board:<session name>:<column>]]", "[[action:new:<category>]]",
+                  "[[action:new:<category>|<title>|<link>|<ticket>]]",
                   "[[action:tell:<session name>|<message>]]"] {
             assert!(p.contains(m), "the prompt lacks {m}");
         }

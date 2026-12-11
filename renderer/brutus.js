@@ -316,7 +316,12 @@
       render()
       return say(`${r.label}: ${r.ok ? 'not available in this window' : r.why}.`)
     }
-    if (a.verb === 'new') window.openNewSession(r.category)
+    if (a.verb === 'new' && r.start) {
+      if (!window.startSessionFromBrutus) return say(`${r.label}: not available in this window.`)
+      const res = await window.startSessionFromBrutus(r.start)
+      // Success shows as the session opening; only a failure needs words.
+      if (!res || !res.ok) say(`Could not start ${r.start.name}: ${(res && res.error) || 'unknown error'}.`)
+    } else if (a.verb === 'new') window.openNewSession(r.category)
     else if (a.verb === 'board') { A.run.board(r.session, r.column); render() }
     else if (a.verb === 'tell') A.run.tell(r.session, a.arg, say)
     else A.run[a.verb](r.session)
