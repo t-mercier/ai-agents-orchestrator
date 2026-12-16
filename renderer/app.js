@@ -1660,20 +1660,22 @@ async function refreshUsage() {
         : (window._terminalSession && (window._terminalSession.notesPath || window._terminalSession.sessionId || window._terminalSession.name || '') === key
            ? window._terminalSession.sessionId : null)
   }
-  const usage = await window.api.getUsage(sid)
+  const [rawUsage, spend] = await Promise.all([
+    window.api.getUsage(sid),
+    window.api.getSpend ? window.api.getSpend(sid) : null,
+  ])
   const bar = document.getElementById('usage-bar')
 
-  // Cache absent or error → hide the bar.
-  if (!usage || typeof usage !== 'object' || Array.isArray(usage)) {
-    document.documentElement.classList.remove('has-usage')
-    if (bar) bar.hidden = true
-    return
-  }
-
+  // The statusline cache may be absent: the spend figures, read from transcripts, still show.
+  const usage = rawUsage && typeof rawUsage === 'object' && !Array.isArray(rawUsage) ? rawUsage : {}
   const { model, fiveHourPct, sevenDayPct, contextPct, fiveHourResetsAt, sevenDayResetsAt, updatedAt } = usage
+  const ctxTokens = spend && typeof spend.contextTokens === 'number' ? spend.contextTokens : null
+  const sessionUsd = spend && typeof spend.sessionUsd === 'number' ? spend.sessionUsd : null
+  const todayUsd = spend && typeof spend.todayUsd === 'number' ? spend.todayUsd : null
 
   // Show the bar only if we have at least one metric.
   const hasMetric = typeof fiveHourPct === 'number' || typeof sevenDayPct === 'number' || typeof contextPct === 'number'
+    || ctxTokens !== null || todayUsd !== null
   if (!hasMetric) {
     document.documentElement.classList.remove('has-usage')
     if (bar) bar.hidden = true
@@ -1765,6 +1767,28 @@ async function refreshUsage() {
     const barCtx = makeBar('ctx', contextPct)
     if (barCtx) barsGroup.appendChild(barCtx)
   }
+
+  // Spend, from the transcripts at list prices: context size, this session, today.
+  const F = window.CSMFormatters
+  const addSpend = (text, title, level) => {
+    const el = document.createElement('span')
+    el.className = 'usage-spend' + (level ? ` ${level}` : '')
+    el.textContent = text
+    el.title = title
+    barsGroup.appendChild(el)
+  }
+  if (F && ctxTokens !== null) {
+    const level = F.contextLevel(ctxTokens)
+    const tip = ctxTokens > 200000
+      ? `Each message re-reads ${F.formatTokens(ctxTokens)} tokens. Save the session and start a fresh one.`
+      : 'Context size of the selected session'
+    addSpend(`${F.formatTokens(ctxTokens)} tok`, tip, level)
+  }
+  if (F && sessionUsd !== null) {
+    const unpriced = spend.unpriced ? ' Some messages use a model with no known price and are left out.' : ''
+    addSpend(F.formatUsd(sessionUsd), `This session, subagents included, at list prices.${unpriced}`)
+  }
+  if (F && todayUsd !== null) addSpend(`${F.formatUsd(todayUsd)} today`, 'Every session today, at list prices')
 
   // Show the bar (and reserve its 26px in the layout via the has-usage class, so a user
   // without the piggyback cache leaves no empty gap at the bottom).

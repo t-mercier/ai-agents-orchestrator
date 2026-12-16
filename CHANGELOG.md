@@ -9,6 +9,12 @@ and this project aims to follow [Semantic Versioning](https://semver.org/).
 > section to the version + date and start a fresh **[Unreleased]** above it.
 
 ## [Unreleased]
+### Added
+- **The usage bar shows what a session costs.** Next to the context bar: the selected
+  session's context size, its cost and today's cost across every session, at list prices
+  and read from the transcripts. The context size turns orange from 150k tokens and red
+  from 300k, since every message re-reads all of it; past 200k its tooltip suggests saving
+  the session and starting a fresh one.
 
 ## [0.29.1] - 2026-12-16
 ### Changed

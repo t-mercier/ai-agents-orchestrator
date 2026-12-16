@@ -114,6 +114,29 @@
     return `${diffD}d`
   }
 
+  // Token count for the usage bar: 950 → "950", 245_300 → "245k", 1_240_000 → "1.2M".
+  function formatTokens(n) {
+    if (typeof n !== 'number' || !isFinite(n) || n < 0) return ''
+    if (n < 1000) return String(Math.round(n))
+    if (n < 1e6) return `${Math.round(n / 1000)}k`
+    return `${(n / 1e6).toFixed(1).replace(/\.0$/, '')}M`
+  }
+
+  // Dollar amount at list prices: cents below $100, whole dollars above.
+  function formatUsd(x) {
+    if (typeof x !== 'number' || !isFinite(x) || x < 0) return ''
+    return x < 100 ? `$${x.toFixed(2)}` : `$${Math.round(x)}`
+  }
+
+  // Colour of the context figure. Every message re-reads the whole context, so cost per
+  // message grows with it: green under 150k, orange under 300k, red beyond.
+  function contextLevel(tokens) {
+    if (typeof tokens !== 'number') return ''
+    if (tokens < 150000) return 'idle'
+    if (tokens < 300000) return 'busy'
+    return 'waiting'
+  }
+
   // The card's re-entry cue, taken from the notes' "Next steps" section: the next
   // ACTION, never a finished one. A ticked item advertises work already done, and a
   // section often opens with a parenthesised preamble that is not a step at all —
@@ -130,5 +153,5 @@
     return line.replace(/^[-*\d.)\]\s]+/, '').replace(/^\[[ xX]\]\s*/, '').trim()
   }
 
-  return { truncate, escapeHtml, statusLabel, sessionTime, formatTimestamp, formatDateTime, formatAge, formatResetIn, firstNextStep }
+  return { truncate, escapeHtml, statusLabel, sessionTime, formatTimestamp, formatDateTime, formatAge, formatResetIn, firstNextStep, formatTokens, formatUsd, contextLevel }
 })

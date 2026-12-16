@@ -1991,6 +1991,15 @@ button.ticket-tag:hover { color: var(--accent); background: rgba(var(--accent-rg
   font-size: 11px;    /* the ↻ glyph — same size as the rest, just a space follows it */
 }
 
+.usage-spend {
+  color: var(--text-tertiary);
+  font-size: 11px;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+.usage-spend.busy { color: var(--status-busy); }
+.usage-spend.waiting { color: var(--status-waiting); }
+
 .usage-bar-percent {
   color: var(--text-tertiary);
   font-size: 11px;

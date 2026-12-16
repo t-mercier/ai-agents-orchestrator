@@ -15,6 +15,7 @@ mod prstatus;
 mod doctor;
 mod secaudit;
 mod ctxbudget;
+mod spend;
 mod updater;
 mod agents;
 mod shell;
@@ -1484,6 +1485,13 @@ fn get_usage(session_id: Option<String>) -> Value {
     usage_view(&cache, session_id.as_deref())
 }
 
+/// Tokens and cost for the selected session, read from its transcript, plus today's cost
+/// across every session. Never errors: a missing transcript leaves the session part out.
+#[tauri::command(async)]
+fn get_spend(session_id: Option<String>) -> Value {
+    spend::view(session_id.as_deref().and_then(reader::transcript_path))
+}
+
 /// Open a native folder picker for Settings; returns the chosen absolute path, or
 /// null if cancelled. MUST stay `async`: the native panel (rfd) runs on the main
 /// thread and `blocking_pick_folder` blocks the caller on a channel — only safe
@@ -1680,6 +1688,7 @@ pub fn run() {
             hooks::wire_hooks,
             hooks::advisor_model,
             get_usage,
+            get_spend,
             skills::install_skills,
             skills::skills_status,
             skills::sync_skills,
