@@ -10,6 +10,13 @@ and this project aims to follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.29.1] - 2026-12-16
+### Changed
+- **The macOS app is signed with an Apple Developer ID and notarized.** Once installed
+  from this version on, macOS opens it with no "unidentified developer" warning. The
+  certificate changes once, so macOS may ask for folder access one more time after this
+  update.
+
 ## [0.29.0] - 2026-12-16
 ### Added
 - **Brutus looks up your pull requests.** Ask which reviews are waiting on you or where a
