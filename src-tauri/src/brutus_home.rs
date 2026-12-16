@@ -47,8 +47,14 @@ fn remove_obsolete(d: &Path) {
 /// silently deny everything.
 pub(crate) fn settings_json(resolved_dir: &Path, notes_dirs: &[String]) -> Value {
     let mem = resolved_dir.join("memory.md");
+    let archive = resolved_dir.join("memory-archive.md");
     let docs = resolved_dir.join("docs");
-    let mut allow = vec![format!("Edit(/{})", mem.to_string_lossy()), format!("Edit(/{}/**)", docs.to_string_lossy())];
+    // The archive is his too: a fact the user retracts has to come out of both files.
+    let mut allow = vec![
+        format!("Edit(/{})", mem.to_string_lossy()),
+        format!("Edit(/{})", archive.to_string_lossy()),
+        format!("Edit(/{}/**)", docs.to_string_lossy()),
+    ];
     for d in notes_dirs {
         if has_glob_char(d) {
             log::warn!("brutus: {d} holds a glob character, so he cannot edit the notes in it");
@@ -276,9 +282,16 @@ fn is_bullet(line: &str) -> bool {
     line.trim_start().starts_with("- ")
 }
 
+/// A bullet is pinned only when `pin:` is the first token of the fact, optionally after
+/// the `YYYY-MM-DD` date: `- 2026-09-23 pin: …`. A word that merely starts with "pin"
+/// (`ping`, `pinch`) is not a pin, and neither is `pin` buried mid-sentence.
 fn is_pinned(line: &str) -> bool {
     let b = bullet_body(line);
-    b.starts_with("pin ") || b.starts_with("pin:") || b.contains(" pin")
+    let rest = match bullet_date(line) {
+        Some(d) => b.get(d.len()..).unwrap_or("").trim_start(),
+        None => b,
+    };
+    rest.len() >= 4 && rest.as_bytes()[..4].eq_ignore_ascii_case(b"pin:")
 }
 
 fn bullet_date(line: &str) -> Option<&str> {
@@ -292,22 +305,17 @@ fn bullet_date(line: &str) -> Option<&str> {
 }
 
 /// Drop the oldest unpinned bullets until `text` fits in `max_bytes`. The kept file and
-/// the removed bullets (oldest first) are returned. A bullet is pinned when its text
-/// starts with `pin` or contains ` pin`, so a preference the user wants kept survives a
-/// trim. Non-bullet lines (the heading) stay. Under the cap, `text` is returned as-is.
+/// the removed bullets (oldest first) are returned. A `pin:` fact and every non-bullet
+/// line stay. Dated bullets go before undated ones, so a hand-written note with no date
+/// outlives a year-old dated fact. Under the cap, `text` is returned as-is. If the pins
+/// and the prose alone are already over the cap, nothing is archived: dropping every
+/// unpinned bullet would not fit, and the next turn would archive the same facts again.
 pub(crate) fn prune_memory(text: &str, max_bytes: usize) -> (String, Vec<String>) {
     if text.len() <= max_bytes {
         return (text.to_string(), Vec::new());
     }
     let newline = text.ends_with('\n');
     let lines: Vec<&str> = text.lines().collect();
-    // Undated bullets go first (file order), then dated ones, oldest date first.
-    let mut order: Vec<usize> = lines
-        .iter()
-        .enumerate()
-        .filter(|(_, l)| is_bullet(l) && !is_pinned(l) && bullet_date(l).is_none())
-        .map(|(i, _)| i)
-        .collect();
     let mut dated: Vec<(String, usize)> = lines
         .iter()
         .enumerate()
@@ -315,11 +323,14 @@ pub(crate) fn prune_memory(text: &str, max_bytes: usize) -> (String, Vec<String>
         .filter_map(|(i, l)| bullet_date(l).map(|d| (d.to_string(), i)))
         .collect();
     dated.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)));
-    for (_, i) in dated {
-        if !order.contains(&i) {
-            order.push(i);
-        }
-    }
+    let mut order: Vec<usize> = dated.into_iter().map(|(_, i)| i).collect();
+    order.extend(
+        lines
+            .iter()
+            .enumerate()
+            .filter(|(_, l)| is_bullet(l) && !is_pinned(l) && bullet_date(l).is_none())
+            .map(|(i, _)| i),
+    );
     let render = |dropped: &std::collections::BTreeSet<usize>| {
         let mut s = lines
             .iter()
@@ -343,7 +354,11 @@ pub(crate) fn prune_memory(text: &str, max_bytes: usize) -> (String, Vec<String>
             return (kept, archived);
         }
     }
-    (render(&dropped), archived)
+    let kept = render(&dropped);
+    if kept.len() > max_bytes {
+        return (text.to_string(), Vec::new());
+    }
+    (kept, archived)
 }
 
 /// True when `cwd` is Brutus's folder — his runs are Claude Code processes like any other,
@@ -365,7 +380,11 @@ mod tests {
     #[test]
     fn settings_allow_edits_on_his_memory_and_his_docs_and_the_lookups_only() {
         let s = settings_json(Path::new("/private/tmp/x/brutus"), &[]);
-        let mut want = vec!["Edit(//private/tmp/x/brutus/memory.md)".to_string(), "Edit(//private/tmp/x/brutus/docs/**)".to_string()];
+        let mut want = vec![
+            "Edit(//private/tmp/x/brutus/memory.md)".to_string(),
+            "Edit(//private/tmp/x/brutus/memory-archive.md)".to_string(),
+            "Edit(//private/tmp/x/brutus/docs/**)".to_string(),
+        ];
         want.extend(LOOKUPS.iter().map(|s| s.to_string()));
         assert_eq!(s["permissions"]["allow"], json!(want));
     }
@@ -377,13 +396,14 @@ mod tests {
         let cats = vec!["/w/space/BUG".to_string(), "/w/other/FEAT".to_string()];
         let s = settings_json(Path::new("/cfg/brutus"), &cats);
         let allow: Vec<String> = serde_json::from_value(s["permissions"]["allow"].clone()).unwrap();
-        assert_eq!(allow[..4], [
+        assert_eq!(allow[..5], [
             "Edit(//cfg/brutus/memory.md)",
+            "Edit(//cfg/brutus/memory-archive.md)",
             "Edit(//cfg/brutus/docs/**)",
             "Edit(//w/space/BUG/*/notes.md)",
             "Edit(//w/other/FEAT/*/notes.md)",
         ]);
-        assert_eq!(allow[4..], LOOKUPS);
+        assert_eq!(allow[5..], LOOKUPS);
         for rule in allow.iter().filter(|r| r.starts_with("Edit(")) {
             assert!(rule.starts_with("Edit(//"), "a rule without // matches nothing: {rule}");
             assert!(!rule.contains("//**"), "a rule open to the whole disk: {rule}");
@@ -570,7 +590,7 @@ mod tests {
     }
 
     #[test]
-    fn memory_prune_drops_undated_then_oldest_and_keeps_pins_and_the_heading() {
+    fn memory_prune_drops_dated_facts_before_an_undated_note() {
         let text = "\
 # Memory
 
@@ -581,14 +601,33 @@ mod tests {
 ";
         let (kept, archived) = prune_memory(text, 90);
         assert!(kept.starts_with("# Memory\n"), "{kept}");
-        assert!(kept.contains("2026-06-01 newer fact"), "{kept}");
         assert!(kept.contains("pin: keep me forever"), "{kept}");
-        assert!(!kept.contains("undated"), "{kept}");
+        assert!(kept.contains("undated leftover"), "{kept}");
         assert!(!kept.contains("2026-01-01"), "{kept}");
+        assert!(!kept.contains("2026-06-01"), "{kept}");
         assert!(kept.len() <= 90, "{} bytes:\n{kept}", kept.len());
         assert_eq!(
             archived,
-            vec!["- undated leftover".to_string(), "- 2026-01-01 old fact".to_string()]
+            vec!["- 2026-01-01 old fact".to_string(), "- 2026-06-01 newer fact".to_string()]
         );
+    }
+
+    #[test]
+    fn a_pin_is_the_pin_token_and_a_word_like_ping_is_not() {
+        assert!(is_pinned("- pin: keep"));
+        assert!(is_pinned("- 2026-09-23 pin: keep"));
+        assert!(is_pinned("- Pin: keep"));
+        assert!(!is_pinned("- 2026-01-02 PR reviews: ping me on Slack"));
+        assert!(!is_pinned("- pinning this down later"));
+        assert!(!is_pinned("- (pin) keep"));
+    }
+
+    #[test]
+    fn pins_and_prose_over_the_cap_archive_nothing() {
+        let pin = format!("- pin: {}\n", "x".repeat(80));
+        let text = format!("# Memory\n\n{pin}- 2026-01-01 transient\n");
+        let (kept, archived) = prune_memory(&text, 40);
+        assert_eq!(kept, text);
+        assert!(archived.is_empty(), "{archived:?}");
     }
 }

@@ -376,18 +376,39 @@ def usage_bill(paths, prompt):
     }
 
 
+def _speech(entry):
+    """A person or agent message. Tool lines (`→ …`) are already short and do not count
+    toward the recent window: a run of tool calls would otherwise push the latest
+    instruction into the short cap."""
+    return entry.startswith("**You:**") or entry.startswith("**Agent:**")
+
+
+def _clip_text(entry, cap, keep_tail):
+    if len(entry) <= cap:
+        return entry
+    # Agent messages put the conclusion at the end; keep the head (who spoke) and the tail.
+    if keep_tail:
+        ell = " … "
+        budget = cap - len(ell)
+        if budget >= 8:
+            head = budget // 2
+            return entry[:head].rstrip() + ell + entry[-(budget - head):].lstrip()
+    return entry[:cap].rstrip() + " …"
+
+
 def clip_entries(entries, recent=6, recent_cap=4000, older_cap=1200):
-    """Newest `recent` messages keep `recent_cap` characters; older ones keep `older_cap`.
-    Entries are oldest-first, as the transcript parsers emit them. Clipping keeps the start
-    of the line (who spoke) and drops the tail."""
-    n = len(entries)
+    """Newest `recent` speech messages keep `recent_cap` characters; older speech and every
+    tool line keep `older_cap`. The newest `**You:**` line always gets `recent_cap`, even
+    when later tool calls outnumber the window. Entries are oldest-first."""
+    speech = [i for i, e in enumerate(entries) if _speech(e)]
+    full = set(speech[-recent:])
+    you = [i for i, e in enumerate(entries) if e.startswith("**You:**")]
+    if you:
+        full.add(you[-1])
     out = []
     for i, e in enumerate(entries):
-        cap = recent_cap if i >= n - recent else older_cap
-        if len(e) <= cap:
-            out.append(e)
-        else:
-            out.append(e[:cap].rstrip() + " …")
+        cap = recent_cap if i in full else older_cap
+        out.append(_clip_text(e, cap, e.startswith("**Agent:**")))
     return out
 
 

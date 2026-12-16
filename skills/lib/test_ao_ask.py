@@ -199,11 +199,24 @@ class Export(unittest.TestCase):
                     os.environ[k] = v
 
     def test_older_messages_are_clipped_harder_than_recent_ones(self):
-        entries = ["old " + "y" * 3000, "new " + "z" * 3000]
-        clipped = A.clip_entries(entries, recent=1, recent_cap=4000, older_cap=10)
-        self.assertTrue(clipped[0].startswith("old ") and clipped[0].endswith("…"))
-        self.assertLess(len(clipped[0]), 20)
-        self.assertIn("z" * 3000, clipped[1])
+        older = "**You:** " + "y" * 3000
+        newest_you = "**You:** " + "q" * 40
+        agent = "**Agent:** " + "z" * 3000
+        clipped = A.clip_entries([older, newest_you, agent], recent=1, recent_cap=4000, older_cap=12)
+        self.assertLess(len(clipped[0]), 20, clipped[0])
+        self.assertIn("q" * 40, clipped[1])
+        self.assertIn("z" * 3000, clipped[2])
+
+    def test_trailing_tool_calls_do_not_shrink_the_latest_user_message(self):
+        you = "**You:** " + "Q" * 2000
+        agents = ["**Agent:** note %d " % i + "x" * 40 for i in range(6)]
+        tools = ["→ Bash: %d" % i for i in range(6)]
+        clipped = A.clip_entries([you, *agents, *tools], recent=6, recent_cap=4000, older_cap=30)
+        self.assertIn("Q" * 2000, clipped[0], "the latest You stays whole behind a run of tool calls")
+        agent = "**Agent:** " + "a" * 80 + "CONCLUSION"
+        tail = A.clip_entries([agent], recent=1, recent_cap=40, older_cap=10)[0]
+        self.assertTrue(tail.startswith("**Agent:**"), tail)
+        self.assertIn("CONCLUSION", tail)
 
     def test_budget_defaults_and_config_and_env(self):
         import tempfile
