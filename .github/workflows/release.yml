@@ -73,9 +73,10 @@ jobs:
       - name: Import the macOS signing certificate
         # Without a certificate the app is signed ad hoc, and an ad-hoc identity changes with
         # every build: macOS then treats each release as a new app and asks the user again for
-        # every folder permission. The certificate is self-signed, so Gatekeeper still warns on
-        # first install; only the identity is made stable. It goes into a keychain of its own,
-        # and tauri-action finds it by name (APPLE_SIGNING_IDENTITY below).
+        # every folder permission. With an Apple Developer ID certificate, and the App Store
+        # Connect key below, the app is also notarized and opens with no Gatekeeper warning.
+        # It goes into a keychain of its own, and its name is read back from there, so the
+        # workflow does not hardcode whose certificate it is.
         if: matrix.platform == 'macos-15'
         env:
           MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
@@ -91,6 +92,22 @@ jobs:
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KC_PW" "$KC" > /dev/null
           security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
           rm "$RUNNER_TEMP/cert.p12"
+          # Without -v: the old self-signed certificate is not trusted, and -v would hide it.
+          ID=$(security find-identity -p codesigning "$KC" | sed -n 's/^ *[0-9]*) [0-9A-F]* "\([^"]*\)".*/\1/p' | head -1)
+          test -n "$ID"
+          echo "APPLE_SIGNING_IDENTITY=$ID" >> "$GITHUB_ENV"
+
+      - name: Write the notarization key
+        # Notarization runs only once the App Store Connect key is in the secrets. Without
+        # it the build is signed but not notarized, exactly as before.
+        if: matrix.platform == 'macos-15'
+        env:
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+        run: |
+          [ -n "$APPLE_API_KEY_P8" ] || exit 0
+          KEY="$RUNNER_TEMP/AuthKey.p8"
+          printf '%s' "$APPLE_API_KEY_P8" > "$KEY"
+          echo "APPLE_API_KEY_PATH=$KEY" >> "$GITHUB_ENV"
 
       - uses: tauri-apps/tauri-action@v0
         env:
@@ -101,8 +118,11 @@ jobs:
           # this build turns createUpdaterArtifacts on (tauri.updater.conf.json, below).
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-          # The certificate imported above, by its name. Empty on Linux, which signs nothing.
-          APPLE_SIGNING_IDENTITY: ${{ matrix.platform == 'macos-15' && 'AI Agents Orchestrator' || '' }}
+          # APPLE_SIGNING_IDENTITY and APPLE_API_KEY_PATH come from the steps above, through
+          # GITHUB_ENV. Linux sets neither and signs nothing. tauri-action notarizes when the
+          # key path, its id and its issuer are all set.
+          APPLE_API_KEY: ${{ matrix.platform == 'macos-15' && secrets.APPLE_API_KEY || '' }}
+          APPLE_API_ISSUER: ${{ matrix.platform == 'macos-15' && secrets.APPLE_API_ISSUER || '' }}
         with:
           tagName: ${{ github.ref_name }}
           releaseName: ${{ github.ref_name }}
@@ -125,3 +145,8 @@ jobs:
           REQ=$(codesign -d -r- "$APP" 2>&1)
           echo "$REQ"
           echo "$REQ" | grep -q 'identifier "com.aiagentsorchestrator.app" and certificate leaf'
+          # Once notarization is on, a release that macOS would still warn about fails here.
+          if [ -n "${APPLE_API_KEY_PATH:-}" ]; then
+            xcrun stapler validate "$APP"
+            spctl --assess --type execute -vv "$APP"
+          fi
