@@ -19,6 +19,12 @@ and this project aims to follow [Semantic Versioning](https://semver.org/).
   the REVIEW session as soon as his answer ends, with no button, when you named the pull
   request or GitHub says it waits on you; otherwise he shows a button. The app names the
   session from the pull request alone, and starts nothing when one already has it.
+- **Drag Brutus's bubble to move him.** He stays inside the window and keeps his spot, and
+  his conversation opens next to him.
+### Fixed
+- **The 5h and 7d usage bars no longer freeze.** Claude Code stopped sending those figures
+  on usage-based plans, and the bars kept their last value for ever. A bar now hides once
+  its window has reset.
 
 ## [0.28.1] - 2026-12-11
 ### Changed
