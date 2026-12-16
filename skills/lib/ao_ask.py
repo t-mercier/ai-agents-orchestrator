@@ -344,11 +344,16 @@ def context_budget():
     out = {}
     for key, default in _BUDGET_DEFAULTS.items():
         env = os.environ.get(_BUDGET_ENV[key])
-        raw = env if env not in (None, "") else cfg.get(key, default)
-        try:
-            n = int(raw)
-        except (TypeError, ValueError):
-            n = default
+        if env not in (None, ""):
+            try:
+                n = int(str(env).strip())
+            except (TypeError, ValueError):
+                n = default
+        else:
+            raw = cfg.get(key, default)
+            # Match Rust `as_u64`: a JSON integer only. Strings, floats and booleans
+            # fall back to the default (env values are still parsed as integers).
+            n = raw if isinstance(raw, int) and not isinstance(raw, bool) else default
         lo, hi = _BUDGET_CLAMP[key]
         out[key] = max(lo, min(hi, n))
     if out["advisorPartBytes"] > out["advisorExportBytes"]:

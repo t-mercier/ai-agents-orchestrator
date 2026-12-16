@@ -4,7 +4,7 @@
 
 use serde::Serialize;
 use serde_json::{json, Value};
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Mutex;
@@ -19,6 +19,8 @@ const RECENT_CLOSED_DAYS: i64 = 14;
 /// The app's own record of the exchanges, one JSON object per line, in his folder.
 const HISTORY_FILE: &str = "history.jsonl";
 const HISTORY_KEEP: usize = 300;
+/// `tokens.jsonl` keeps the same number of lines as the exchange history.
+const TOKEN_LOG_KEEP: usize = HISTORY_KEEP;
 /// What a new conversation is told of the earlier ones. The newest `RECAP_RECENT`
 /// exchanges keep `RECAP_CHARS`; the older ones in the window keep `RECAP_CHARS_OLDER`.
 const RECAP_EXCHANGES: usize = 8;
@@ -350,7 +352,7 @@ const DASH_SAME: &str = "[dashboard.md is unchanged since you read it. Do not re
 const MEM_FIRST: &str = "[Read memory.md once this conversation. Later turns say if it changed.]";
 const MEM_CHANGED: &str = "[memory.md changed since you read it. Read it again.]";
 const MEM_SAME: &str = "[memory.md is unchanged since you read it. Do not read it again unless that read is no longer in this conversation.]";
-const MEM_EMPTY: &str = "[memory.md has no facts yet. Do not read it.]";
+const MEM_EMPTY: &str = "[memory.md has no facts yet. Do not read it unless you are about to write one.]";
 
 /// The four lines a file can be described with. Grouped so the note function stays under
 /// clippy's argument cap.
@@ -594,9 +596,17 @@ fn append_usage(dir: &std::path::Path, plan: &Plan, message_bytes: usize, u: &To
         "cache_read_input_tokens": u.cache_read_input_tokens,
         "cache_creation_input_tokens": u.cache_creation_input_tokens,
     });
-    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(dir.join("tokens.jsonl")) {
-        let _ = writeln!(f, "{line}");
-    }
+    let path = dir.join("tokens.jsonl");
+    let existing = std::fs::read_to_string(&path).unwrap_or_default();
+    let _ = std::fs::write(&path, keep_last_lines(&existing, &line.to_string(), TOKEN_LOG_KEEP));
+}
+
+/// `existing` plus `extra`, keeping the last `keep` non-empty lines.
+fn keep_last_lines(existing: &str, extra: &str, keep: usize) -> String {
+    let mut lines: Vec<&str> = existing.lines().filter(|l| !l.trim().is_empty()).collect();
+    lines.push(extra);
+    let from = lines.len().saturating_sub(keep);
+    lines[from..].join("\n") + "\n"
 }
 
 fn append_archive(path: &std::path::Path, bullets: &[String]) -> Result<(), String> {
@@ -715,7 +725,8 @@ pub(crate) fn prepare(live: Vec<Value>, with_history: bool) -> Result<Plan, Stri
 
     let memory_path = dir.join("memory.md");
     let memory_text = std::fs::read_to_string(&memory_path).unwrap_or_default();
-    let max = config::context_limit(&cfg, "brutusMemoryMaxBytes", 4_096, 512, 65_536);
+    // `load()` already clamped this. A missing key is the same default.
+    let max = cfg.get("context").and_then(|c| c.get("brutusMemoryMaxBytes")).and_then(Value::as_u64).unwrap_or(4_096) as usize;
     let (kept, archived) = brutus_home::prune_memory(&memory_text, max);
     if memory_text.len() > max && archived.is_empty() && kept == memory_text {
         log::warn!("brutus: memory.md is over the cap and was left as-is; pinned facts and prose already fill it");
@@ -749,7 +760,7 @@ pub(crate) fn prepare(live: Vec<Value>, with_history: bool) -> Result<Plan, Stri
         resume,
         model: resolve_model(&cfg),
         watched,
-        memory_empty: memory_now.trim().is_empty(),
+        memory_empty: brutus_home::memory_count(&memory_now) == 0,
         dashboard_digest,
         memory_digest,
         dashboard_rows: parse_dashboard_rows(&md),
@@ -1119,6 +1130,13 @@ mod tests {
         assert_eq!(v["turns"], 1);
         assert!(v.get("watched").is_none(), "a new conversation has not read anything");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_token_log_keeps_the_last_lines_only() {
+        let existing = (0..5).map(|i| format!("line {i}")).collect::<Vec<_>>().join("\n") + "\n";
+        let out = keep_last_lines(&existing, "line 5", 3);
+        assert_eq!(out, "line 3\nline 4\nline 5\n");
     }
 
     #[test]

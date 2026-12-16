@@ -1,11 +1,12 @@
 ---
 name: skill-propose
 description: >-
-  Use PROACTIVELY when the user corrects your approach or the same output needs a second
-  rewrite: capture a reusable procedure as a new skill or a patch. Do not wait for close.
-  With the user present, show the change and apply it on their yes; otherwise stage it for
-  /skills-review. Trigger on "/skill-propose", "propose a skill", "fais-en une skill",
-  "capture ça en skill", "on pourrait pas améliorer la skill ?".
+  Use PROACTIVELY when a correction shows a skill or a procedure was wrong, or the same
+  output needs a second rewrite. A one-off preference is /learn, not this. Silent
+  otherwise. Do not wait for close. With the user present, show the change and apply it
+  on their yes; otherwise stage it for /skills-review. Trigger on "/skill-propose",
+  "propose a skill", "fais-en une skill", "capture ça en skill",
+  "on pourrait pas améliorer la skill ?".
 allowed-tools: Bash Read Write Edit
 argument-hint: "[a hint about what to capture]"
 ---

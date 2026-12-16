@@ -236,6 +236,11 @@ class Export(unittest.TestCase):
             self.assertEqual(b["advisorExportBytes"], 20_000)
             self.assertEqual(b["advisorPartBytes"], 20_000, "a part larger than the total is pulled down")
             self.assertEqual(b["advisorTextCap"], 1_200, "a non-number falls back to the default")
+            with open(cfg, "w") as f:
+                f.write('{"context": {"advisorExportBytes": "20000", "advisorPartBytes": true}}')
+            b = A.context_budget()
+            self.assertEqual(b["advisorExportBytes"], 96_000, "a JSON string is not an integer, same as Rust")
+            self.assertEqual(b["advisorPartBytes"], 32_000, "a JSON bool is not an integer")
             os.environ["AO_ASK_EXPORT_TOTAL"] = "5000000"
             self.assertEqual(A.context_budget()["advisorExportBytes"], 400_000, "the clamp holds")
         finally:

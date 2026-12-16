@@ -12,7 +12,9 @@ and this project aims to follow [Semantic Versioning](https://semver.org/).
 ### Changed
 - **Sessions start with less always-loaded instruction.** The bundled skill descriptions
   are shorter (the procedures stay in the skill bodies, loaded only when a skill runs),
-  and the session-start reminder is a short nudge.
+  and the session-start reminder is a short nudge. `/skill-propose` still stays silent
+  unless a correction shows a procedure was wrong, and `/route` still runs before
+  implementation work.
 - **An invited model reads the recent conversation, not the whole transcript.** Older
   turns past a size cap are left out. The cap is `context.advisorExportBytes` in the
   config (default 96 KB), overridable with `AO_ASK_EXPORT_TOTAL`.
