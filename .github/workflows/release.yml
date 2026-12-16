@@ -8,6 +8,9 @@ name: Release
 # identity in every release, so macOS keeps the permissions a user granted across updates. The
 # update archives are signed with the app's own updater key, and latest.json is published next
 # to them for the in-app updater.
+# The release stays a draft until every platform has built and passed its checks: a draft is
+# invisible to releases/latest, so a failed macOS build never leaves the updater pointing at a
+# version that has no macOS files.
 on:
   push:
     tags: ['v*']
@@ -16,7 +19,26 @@ permissions:
   contents: write
 
 jobs:
+  draft:
+    runs-on: ubuntu-22.04
+    outputs:
+      id: ${{ steps.create.outputs.id }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create the release as a draft, with the CHANGELOG section as its body
+        id: create
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VER="${GITHUB_REF_NAME#v}"
+          awk -v v="$VER" '/^## \[/{on = ($0 ~ ("\\[" v "\\]")); next} on' CHANGELOG.md > RELEASE_NOTES.md
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "$GITHUB_REF_NAME" --notes-file RELEASE_NOTES.md
+          ID=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq "map(select(.tag_name == \"$GITHUB_REF_NAME\" and .draft))[0].id")
+          test -n "$ID" && test "$ID" != null
+          echo "id=$ID" >> "$GITHUB_OUTPUT"
+
   release:
+    needs: draft
     strategy:
       fail-fast: false
       matrix:
@@ -58,17 +80,6 @@ jobs:
         run: |
           npm ci
           npm run build:xterm
-
-      - name: Extract this tag's CHANGELOG section as the release body
-        id: notes
-        run: |
-          VER="${GITHUB_REF_NAME#v}"
-          awk -v v="$VER" '/^## \[/{on = ($0 ~ ("\\[" v "\\]")); next} on' CHANGELOG.md > RELEASE_NOTES.md
-          {
-            echo 'body<<AO_EOF'
-            cat RELEASE_NOTES.md
-            echo 'AO_EOF'
-          } >> "$GITHUB_OUTPUT"
 
       - name: Import the macOS signing certificate
         # Without a certificate the app is signed ad hoc, and an ad-hoc identity changes with
@@ -124,14 +135,9 @@ jobs:
           APPLE_API_KEY: ${{ matrix.platform == 'macos-15' && secrets.APPLE_API_KEY || '' }}
           APPLE_API_ISSUER: ${{ matrix.platform == 'macos-15' && secrets.APPLE_API_ISSUER || '' }}
         with:
-          tagName: ${{ github.ref_name }}
-          releaseName: ${{ github.ref_name }}
-          releaseBody: ${{ steps.notes.outputs.body }}
-          releaseDraft: false
-          # Every -alpha version is released as a stable one, and the in-app updater reads
-          # releases/latest, which skips prereleases: a tag left a prerelease would never be
-          # offered, with no error anywhere. It used to be flipped by hand after each build.
-          prerelease: false
+          # The draft made by the first job. Both platforms upload into it; only the
+          # publish job below makes it visible.
+          releaseId: ${{ needs.draft.outputs.id }}
           # Update archives and their signatures are built for releases only: a local
           # `cargo tauri build` has no signing key and would fail with them on.
           args: ${{ matrix.args }} --config src-tauri/tauri.updater.conf.json
@@ -150,3 +156,15 @@ jobs:
             xcrun stapler validate "$APP"
             spctl --assess --type execute -vv "$APP"
           fi
+
+  publish:
+    # Runs only when every matrix leg succeeded, its post-build checks included. Published as a
+    # stable release marked latest: the in-app updater reads releases/latest, which skips both
+    # drafts and prereleases, so a tag left in either state would never be offered.
+    needs: [draft, release]
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/${{ needs.draft.outputs.id }}" -F draft=false -F prerelease=false -f make_latest=true
