@@ -335,19 +335,26 @@ const MEM_CHANGED: &str = "[memory.md changed since you read it. Read it again.]
 const MEM_SAME: &str = "[memory.md is unchanged since you read it. Do not read it again unless that read is no longer in this conversation.]";
 const MEM_EMPTY: &str = "[memory.md has no facts yet. Do not read it.]";
 
+/// The four lines a file can be described with. Grouped so the note function stays under
+/// clippy's argument cap.
+#[derive(Copy, Clone)]
+struct WatchLines<'a> {
+    first: &'a str,
+    changed: &'a str,
+    same: &'a str,
+    empty: &'a str,
+}
+
 /// What to tell him about one file. `read` only counts when this conversation is the one
 /// that read it (`resumed`). An empty file is not worth a tool call.
-fn watch_note(
-    resumed: bool, watched: Option<&Value>, name: &str, digest: &str, empty: bool, first: &str, changed: &str,
-    same: &str, empty_line: &str,
-) -> String {
+fn watch_note(resumed: bool, watched: Option<&Value>, name: &str, digest: &str, empty: bool, lines: WatchLines) -> String {
     if empty {
-        return empty_line.to_string();
+        return lines.empty.to_string();
     }
     let entry = watched.and_then(|w| w.get(name));
     let read = resumed && entry.and_then(|e| e.get("read")).and_then(Value::as_bool).unwrap_or(false);
     let saved = entry.and_then(|e| e.get("digest")).and_then(Value::as_str).unwrap_or("");
-    if read && saved == digest { same.to_string() } else if read { changed.to_string() } else { first.to_string() }
+    if read && saved == digest { lines.same.to_string() } else if read { lines.changed.to_string() } else { lines.first.to_string() }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -539,10 +546,10 @@ pub(crate) fn prepare(live: Vec<Value>, with_history: bool) -> Result<Plan, Stri
     let resumed = resume.is_some();
     let turn_note = format!(
         "{}\n{}",
-        watch_note(resumed, watched, "dashboard.md", &dashboard_digest, false, DASH_READ, DASH_READ, DASH_SAME, ""),
+        watch_note(resumed, watched, "dashboard.md", &dashboard_digest, false, WatchLines { first: DASH_READ, changed: DASH_READ, same: DASH_SAME, empty: "" }),
         watch_note(
-            resumed, watched, "memory.md", &memory_digest, memory_now.trim().is_empty(), MEM_FIRST, MEM_CHANGED, MEM_SAME,
-            MEM_EMPTY,
+            resumed, watched, "memory.md", &memory_digest, memory_now.trim().is_empty(),
+            WatchLines { first: MEM_FIRST, changed: MEM_CHANGED, same: MEM_SAME, empty: MEM_EMPTY },
         ),
     );
 
@@ -888,10 +895,11 @@ mod tests {
     #[test]
     fn an_unchanged_dashboard_is_not_reread_and_a_new_conversation_reads_it() {
         let watched = json!({ "dashboard.md": { "digest": "abc", "read": true } });
-        assert_eq!(watch_note(true, Some(&watched), "dashboard.md", "abc", false, "READ", "CHANGED", "SAME", ""), "SAME");
-        assert_eq!(watch_note(true, Some(&watched), "dashboard.md", "zzz", false, "READ", "CHANGED", "SAME", ""), "CHANGED");
-        assert_eq!(watch_note(false, Some(&watched), "dashboard.md", "abc", false, "READ", "CHANGED", "SAME", ""), "READ");
-        assert_eq!(watch_note(true, Some(&json!({})), "memory.md", "x", true, "READ", "CHANGED", "SAME", "EMPTY"), "EMPTY");
+        let lines = WatchLines { first: "READ", changed: "CHANGED", same: "SAME", empty: "EMPTY" };
+        assert_eq!(watch_note(true, Some(&watched), "dashboard.md", "abc", false, lines), "SAME");
+        assert_eq!(watch_note(true, Some(&watched), "dashboard.md", "zzz", false, lines), "CHANGED");
+        assert_eq!(watch_note(false, Some(&watched), "dashboard.md", "abc", false, lines), "READ");
+        assert_eq!(watch_note(true, Some(&json!({})), "memory.md", "x", true, lines), "EMPTY");
     }
 
     #[test]
