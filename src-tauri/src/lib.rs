@@ -1669,6 +1669,7 @@ pub fn run() {
             wrap_session,
             prstatus::get_pr_status,
             prstatus::sync_pr_status,
+            prstatus::pr_awaits_me,
             doctor::doctor_scan,
             doctor::doctor_repair,
             prstatus::sync_refs,

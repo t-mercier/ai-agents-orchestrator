@@ -188,8 +188,11 @@
     // ── Pull-request state (src-tauri/src/prstatus.rs) ──
     // Read the cache written by the last Sync: { url: { state, checkedAt } }.
     getPrStatus: () => invoke('get_pr_status').catch(() => ({})),
-    // Ask GitHub about these PRs via `gh`. THE ONLY network call the app ever makes,
-    // and only on an explicit click. Per-PR failures come back as state 'unknown';
+    // Whether a pull request waits on the person (review requested, or assigned), via `gh`:
+    // asked only when Brutus starts a review the person asked for without naming it.
+    prAwaitsMe: (url) => invoke('pr_awaits_me', { url }).catch(() => false),
+    // Ask GitHub about these PRs via `gh`. Besides the check above, the only network call
+    // the app makes, and only on an explicit click. Per-PR failures come back as state 'unknown';
     // a missing or logged-out gh rejects the whole call with something actionable.
     syncPrStatus: (urls) =>
       invoke('sync_pr_status', { urls: urls || [] })

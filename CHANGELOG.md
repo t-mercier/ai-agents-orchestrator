@@ -10,6 +10,16 @@ and this project aims to follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.29.0] - 2026-12-16
+### Added
+- **Brutus looks up your pull requests.** Ask which reviews are waiting on you or where a
+  pull request stands, and he finds out on GitHub. He only reads, through three `gh`
+  commands and nothing else.
+- **Brutus starts a review when you ask for one.** "Review the PR 81 in that repo" starts
+  the REVIEW session as soon as his answer ends, with no button, when you named the pull
+  request or GitHub says it waits on you; otherwise he shows a button. The app names the
+  session from the pull request alone, and starts nothing when one already has it.
+
 ## [0.28.1] - 2026-12-11
 ### Changed
 - **Brutus starts a new session in one click.** Ask him to open a session and he asks for what

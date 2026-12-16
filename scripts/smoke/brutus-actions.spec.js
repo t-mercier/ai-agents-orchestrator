@@ -66,6 +66,60 @@ test('a proposed session with a title starts on click, with no dialog', async ({
   expect(starts[0]).toMatchObject({ category: 'BUG', name: 'r PR 81', prLink: 'https://github.com/o/r/pull/81', ticket: 'PROJ-12', startIn: '', branch: '' })
 })
 
+// A review the user asked for starts as his answer lands, once: a redraw shows the marker
+// as a button and starts nothing.
+test('a requested review starts once when the answer lands, not again on a redraw', async ({ page }) => {
+  const setup = async () => {
+    await page.waitForFunction(() => window.__SHOT_READY__ === true, { timeout: 15_000 })
+    await page.evaluate(() => {
+      window.__STARTS__ = []
+      window.api.startSession = async (o) => { window.__STARTS__.push(o); return { ok: false, error: 'stubbed' } }
+      const cats = window.newSessionCategories
+      window.newSessionCategories = () => [...new Set([...cats(), 'REVIEW'])]
+    })
+  }
+  await page.goto('/index.html')
+  await setup()
+  await page.evaluate(() => {
+    try { localStorage.removeItem('csm.brutusLog') } catch {}
+    window.__BRUTUS_SCRIPT__ = { reads: [], text: "I'm starting the review of #81. [[action:review:https://github.com/o/r/pull/81]]" }
+    window.CSMBrutusUI.setHome('bubble')
+  })
+  await page.locator('.bru-panel.v-A textarea').fill('fais une review de o/r#81')
+  await page.keyboard.press('Enter')
+  await expect.poll(() => page.evaluate(() => window.__STARTS__.length)).toBe(1)
+  expect(await page.evaluate(() => window.__STARTS__[0])).toMatchObject({ category: 'REVIEW', name: 'r PR 81', prLink: 'https://github.com/o/r/pull/81', ticket: '' })
+  // Redrawn in another home: the marker is a button now, and nothing starts again.
+  await page.evaluate(() => { window.CSMBrutusUI.setHome('side'); window.CSMBrutusUI.setHome('bubble') })
+  await expect(page.locator('.bru-panel.v-A .bru-act[data-bru-action="review"]')).toHaveText('Review r PR 81')
+  await page.waitForTimeout(500)
+  expect(await page.evaluate(() => window.__STARTS__.length)).toBe(1)
+})
+
+// A review the user did not name starts only when GitHub says it waits on them; otherwise
+// it stays a button.
+for (const awaits of [false, true]) {
+  test(`an unnamed review ${awaits ? 'that waits on the user starts' : 'that does not wait on the user stays a button'}`, async ({ page }) => {
+    await page.goto('/index.html')
+    await page.waitForFunction(() => window.__SHOT_READY__ === true, { timeout: 15_000 })
+    await page.evaluate((awaits) => {
+      try { localStorage.removeItem('csm.brutusLog') } catch {}
+      window.__STARTS__ = []
+      window.api.startSession = async (o) => { window.__STARTS__.push(o); return { ok: false, error: 'stubbed' } }
+      window.api.prAwaitsMe = async () => awaits
+      const cats = window.newSessionCategories
+      window.newSessionCategories = () => [...new Set([...cats(), 'REVIEW'])]
+      window.__BRUTUS_SCRIPT__ = { reads: [], text: "I'm starting it. [[action:review:https://github.com/o/r/pull/6]]" }
+      window.CSMBrutusUI.setHome('bubble')
+    }, awaits)
+    await page.locator('.bru-panel.v-A textarea').fill('trouve ma review et lance-la')
+    await page.keyboard.press('Enter')
+    await expect(page.locator('.bru-panel.v-A .bru-act[data-bru-action="review"]')).toHaveText('Review r PR 6')
+    await page.waitForTimeout(500)
+    expect(await page.evaluate(() => window.__STARTS__.length)).toBe(awaits ? 1 : 0)
+  })
+}
+
 // The lists his buttons are checked against are read again after the app changes a
 // session: one closed after launch can be archived from his next answer without a restart.
 test('a session closed after launch is archivable from his next answer', async ({ page }) => {

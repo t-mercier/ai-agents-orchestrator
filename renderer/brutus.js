@@ -269,6 +269,26 @@
     }
     state.steps = []; state.pendingText = ''
     saveLog(); refresh(); freshen()
+    // The reviews the user asked for start once, here, as the live answer lands: never from a
+    // redraw or a restored log, where the same marker shows as a button instead.
+    if (ev.kind === 'done' && !ev.is_error) {
+      const asked = state.log.slice(0, -1).reverse().find(t => t.role === 'user')
+      startReviews(state.log[state.log.length - 1].text, asked ? asked.text : '')
+    }
+  }
+  // Only a pull request the user named, or one GitHub says waits on them, starts with no
+  // click: a marker drawn from a note or a ticket stays the button it is on every redraw.
+  // Each starts once per window, even before its session lists the link.
+  const reviewsStarted = new Set()
+  async function startReviews(text, asked) {
+    for (const a of M.reviewsIn(text)) {
+      if (reviewsStarted.has(a.arg)) continue
+      const go = M.namedBy(asked, a.arg) || (window.api.prAwaitsMe ? await window.api.prAwaitsMe(a.arg) : false)
+      if (!go) continue
+      reviewsStarted.add(a.arg)
+      await runAction({ bruAction: 'review', bruTarget: '', bruArg: a.arg })
+    }
+    render()
   }
   // The sessions his proposed actions are drawn against, read again (or a read younger
   // than 30 s reused), then redrawn.
@@ -312,11 +332,11 @@
     }
     const r = M.resolveAction(a, actionCtx())
     const A = window.CSMSessionActions
-    if (!r.ok || (a.verb === 'new' ? !window.openNewSession : !A)) {
+    if (!r.ok || (a.verb === 'new' ? !window.openNewSession : a.verb === 'review' ? false : !A)) {
       render()
       return say(`${r.label}: ${r.ok ? 'not available in this window' : r.why}.`)
     }
-    if (a.verb === 'new' && r.start) {
+    if ((a.verb === 'new' || a.verb === 'review') && r.start) {
       if (!window.startSessionFromBrutus) return say(`${r.label}: not available in this window.`)
       const res = await window.startSessionFromBrutus(r.start)
       // Success shows as the session opening; only a failure needs words.

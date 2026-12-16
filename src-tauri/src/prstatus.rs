@@ -180,6 +180,32 @@ pub fn sync_pr_status(urls: Vec<String>) -> Result<Value, String> {
     Ok(body)
 }
 
+/// Whether this pull request waits on the person: a review requested from them, or them
+/// assigned (some teams request a review that way). Asked when Brutus starts a review the
+/// person did not name, so a marker drawn from a note or a ticket cannot start one alone.
+/// Any failure (no gh, logged out, no access) is a no: the marker stays a button.
+#[tauri::command(async)]
+pub fn pr_awaits_me(url: String) -> bool {
+    let Some((repo, number)) = parse_pr_url(&url) else { return false };
+    let Ok(login) = run("gh api user --jq .login") else { return false };
+    let inner = format!(
+        "gh pr view {} --repo {} --json reviewRequests,assignees",
+        crate::pty::shell_quote(&number),
+        crate::pty::shell_quote(&repo),
+    );
+    let Some(pr) = run(&inner).ok().and_then(|out| serde_json::from_str::<Value>(&out).ok()) else { return false };
+    awaits(&pr, login.trim())
+}
+
+/// The people asked to review it, or assigned to it, include `login`. A team request does
+/// not count: it names no one.
+pub(crate) fn awaits(pr: &Value, login: &str) -> bool {
+    !login.is_empty()
+        && ["reviewRequests", "assignees"].iter().any(|k| {
+            pr[k].as_array().is_some_and(|a| a.iter().any(|p| p["login"].as_str() == Some(login)))
+        })
+}
+
 #[cfg(test)]
 mod tests {
     // A command that prints more than a pipe holds (64 KiB on macOS) used to block on its
@@ -191,6 +217,16 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn a_pr_awaits_the_person_asked_to_review_or_assigned_only() {
+        let pr = serde_json::json!({ "reviewRequests": [{ "login": "ana" }, { "name": "core-team" }], "assignees": [{ "login": "bo" }] });
+        assert!(awaits(&pr, "ana"));
+        assert!(awaits(&pr, "bo"));
+        assert!(!awaits(&pr, "cy"));
+        assert!(!awaits(&pr, ""));
+        assert!(!awaits(&serde_json::json!({}), "ana"));
+    }
 
     #[test]
     fn parses_a_plain_pr_url() {

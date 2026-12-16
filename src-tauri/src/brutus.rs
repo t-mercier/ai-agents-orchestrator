@@ -691,7 +691,7 @@ mod tests {
         }
         let after = |f: &str| a[a.iter().position(|x| x == f).unwrap() + 1].clone();
         assert_eq!(after("--agent"), "brutus");
-        assert_eq!(after("--tools"), "Read,Glob,Grep,Write,Edit");
+        assert_eq!(after("--tools"), "Read,Glob,Grep,Write,Edit,Bash");
         assert_eq!(after("--permission-mode"), "dontAsk");
         assert_eq!(after("--output-format"), "stream-json");
         assert_eq!(after("--settings"), "/cfg/brutus/settings.json");

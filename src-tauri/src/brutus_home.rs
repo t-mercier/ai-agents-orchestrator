@@ -56,11 +56,17 @@ pub(crate) fn settings_json(resolved_dir: &Path, notes_dirs: &[String]) -> Value
         }
         allow.push(format!("Edit(/{d}/*/notes.md)"));
     }
+    allow.extend(LOOKUPS.iter().map(|s| s.to_string()));
     json!({ "permissions": {
         "allow": allow,
         "deny": SECRET_READS,
     } })
 }
+
+/// What he may look up himself, and nothing more: pull requests through three read-only `gh`
+/// commands. Under `dontAsk` every other command is refused, a chained `; cmd`, a pipe, a
+/// redirection or a `$(cmd)` included.
+pub(crate) const LOOKUPS: [&str; 3] = ["Bash(gh search prs:*)", "Bash(gh pr view:*)", "Bash(gh pr checks:*)"];
 
 /// A character a permission pattern reads as a glob rather than as itself.
 pub(crate) fn has_glob_char(path: &str) -> bool {
@@ -279,12 +285,11 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn settings_allow_edits_on_his_memory_and_his_docs_only() {
+    fn settings_allow_edits_on_his_memory_and_his_docs_and_the_lookups_only() {
         let s = settings_json(Path::new("/private/tmp/x/brutus"), &[]);
-        assert_eq!(s["permissions"]["allow"], json!([
-            "Edit(//private/tmp/x/brutus/memory.md)",
-            "Edit(//private/tmp/x/brutus/docs/**)",
-        ]));
+        let mut want = vec!["Edit(//private/tmp/x/brutus/memory.md)".to_string(), "Edit(//private/tmp/x/brutus/docs/**)".to_string()];
+        want.extend(LOOKUPS.iter().map(|s| s.to_string()));
+        assert_eq!(s["permissions"]["allow"], json!(want));
     }
 
     // He may edit a session's notes.md, under each category folder and nowhere else: no
@@ -294,13 +299,14 @@ mod tests {
         let cats = vec!["/w/space/BUG".to_string(), "/w/other/FEAT".to_string()];
         let s = settings_json(Path::new("/cfg/brutus"), &cats);
         let allow: Vec<String> = serde_json::from_value(s["permissions"]["allow"].clone()).unwrap();
-        assert_eq!(allow, vec![
+        assert_eq!(allow[..4], [
             "Edit(//cfg/brutus/memory.md)",
             "Edit(//cfg/brutus/docs/**)",
             "Edit(//w/space/BUG/*/notes.md)",
             "Edit(//w/other/FEAT/*/notes.md)",
         ]);
-        for rule in &allow {
+        assert_eq!(allow[4..], LOOKUPS);
+        for rule in allow.iter().filter(|r| r.starts_with("Edit(")) {
             assert!(rule.starts_with("Edit(//"), "a rule without // matches nothing: {rule}");
             assert!(!rule.contains("//**"), "a rule open to the whole disk: {rule}");
         }

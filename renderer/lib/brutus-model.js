@@ -71,7 +71,7 @@
   // button and the person clicks it, which goes through the app's own control for that
   // action, confirmation included. The session is resolved by its exact name, as a chip is.
   const ACTION = /\[\[action:([^\]\n]*)\]\]/g
-  const VERBS = { archive: 'Archive', close: 'Close', pause: 'Pause', sync: 'Sync', resume: 'Resume', board: 'Move', tell: 'Send to', new: 'New session' }
+  const VERBS = { archive: 'Archive', close: 'Close', pause: 'Pause', sync: 'Sync', resume: 'Resume', board: 'Move', tell: 'Send to', new: 'New session', review: 'Review' }
   const MAX_TELL = 2000
   const PR_URL = /^https:\/\/github\.com\/[^/\s]+\/[^/\s]+\/pull\/\d+\/?$/
   const TICKET = /^[A-Za-z][A-Za-z0-9]*-\d+$/
@@ -79,7 +79,7 @@
     const parts = String(body || '').split(':')
     const verb = parts[0].trim().toLowerCase()
     const rest = parts.slice(1)
-    if (verb === 'new') return { verb, name: '', arg: rest.join(':').trim() }
+    if (verb === 'new' || verb === 'review') return { verb, name: '', arg: rest.join(':').trim() }
     // The message follows the first `|`: a session name holds none, a message may hold colons.
     if (verb === 'tell') {
       const body = rest.join(':'); const bar = body.indexOf('|')
@@ -110,6 +110,19 @@
       if (link && !PR_URL.test(link)) return { ok: false, label, why: 'The link is not a GitHub pull request' }
       if (ticket && !TICKET.test(ticket)) return { ok: false, label, why: `"${ticket}" is not a ticket key` }
       return { ok: true, label, category, start: { category, name: title, prLink: link, ticket: ticket.toUpperCase() } }
+    }
+    // A review he starts on the user's request: the app names it from the URL alone, so no
+    // text of his reaches the session, and a pull request that already has one starts nothing.
+    if (a.verb === 'review') {
+      const m = /^https:\/\/github\.com\/[^/\s]+\/([^/\s]+)\/pull\/(\d+)\/?$/.exec(a.arg)
+      if (!m) return { ok: false, label: 'Review', why: 'Not a GitHub pull request URL' }
+      const url = a.arg.replace(/\/$/, '')
+      const name = `${m[1]} PR ${m[2]}`
+      const label = `Review ${name}`
+      if (!(c.categories || []).includes('REVIEW')) return { ok: false, label, why: 'No REVIEW category' }
+      const has = (c.sessions || []).find(x => [x.prLink, ...(x.prLinks || [])].some(u => u && String(u).replace(/\/$/, '') === url))
+      if (has) return { ok: false, label, why: `Already reviewed in ${has.name || 'a session'}` }
+      return { ok: true, label, category: 'REVIEW', start: { category: 'REVIEW', name, prLink: url, ticket: '' } }
     }
     // Every distinct session with that name: with two, a click would act on whichever came
     // first, so the button refuses instead.
@@ -240,5 +253,15 @@
     return c ? c.toUpperCase() : 'B'
   }
 
-  return { renderAnswer, stepsLine, stepLabel, initialOf, statusOf, parseAction, resolveAction }
+  // The review markers of an answer, in order, outside code spans: what the app starts.
+  const reviewsIn = (text) => extractActions(text).acts.filter((a, i, all) => a.verb === 'review' && all.findIndex(b => b.verb === 'review' && b.arg === a.arg) === i)
+  // The user named this pull request in their own message: its URL, or its number as a
+  // whole number ("PR 81", "#81"). Text he read elsewhere cannot put it there.
+  function namedBy(userText, url) {
+    const m = /\/pull\/(\d+)\/?$/.exec(String(url || ''))
+    const t = String(userText || '')
+    return !!m && (t.includes(url.replace(/\/$/, '')) || new RegExp(`(^|[^\\d])${m[1]}([^\\d]|$)`).test(t))
+  }
+
+  return { renderAnswer, stepsLine, stepLabel, initialOf, statusOf, parseAction, resolveAction, reviewsIn, namedBy }
 })

@@ -7,7 +7,7 @@ const os = require('os')
 const path = require('path')
 
 const SCRIPT = path.join(__dirname, '..', 'scripts', 'probe-brutus-sandbox.sh')
-const AGENTS = '{"brutus":{"description":"probe","tools":["Read","Glob","Grep","Write","Edit"],"prompt":"Your name is Brutus."}}'
+const AGENTS = '{"brutus":{"description":"probe","tools":["Read","Glob","Grep","Write","Edit","Bash"],"prompt":"Your name is Brutus."}}'
 
 function probe(bash, extraShims = {}) {
   const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'ao-probe-'))

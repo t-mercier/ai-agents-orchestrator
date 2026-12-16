@@ -10,8 +10,8 @@ use include_dir::{include_dir, Dir};
 static AGENTS: Dir = include_dir!("$CARGO_MANIFEST_DIR/../agents");
 const AGENT_FILE: &str = "brutus.md";
 
-/// The five tools, in the order the CLI and the agent file both list them.
-pub(crate) const TOOLS: [&str; 5] = ["Read", "Glob", "Grep", "Write", "Edit"];
+/// The six tools, in the order the CLI and the agent file both list them.
+pub(crate) const TOOLS: [&str; 6] = ["Read", "Glob", "Grep", "Write", "Edit", "Bash"];
 
 pub(crate) fn agent_source() -> &'static str {
     AGENTS
@@ -113,11 +113,15 @@ mod tests {
         for m in ["[[action:archive:", "[[action:close:", "[[action:pause:", "[[action:sync:", "[[action:resume:",
                   "[[action:board:<session name>:<column>]]", "[[action:new:<category>]]",
                   "[[action:new:<category>|<title>|<link>|<ticket>]]",
-                  "[[action:tell:<session name>|<message>]]"] {
+                  "[[action:tell:<session name>|<message>]]", "[[action:review:<pull request URL>]]"] {
             assert!(p.contains(m), "the prompt lacks {m}");
         }
         assert!(p.contains("say that you are proposing it") && p.contains("Never say it is done."));
         assert!(p.contains("A REVIEW session is done once its pull request is merged or closed."));
+        // His lookups are the ones his settings allow, and he is told never to route around a refusal.
+        for c in ["gh search prs", "gh pr view", "gh pr checks", "never try another"] {
+            assert!(p.contains(c), "the prompt lacks {c}");
+        }
     }
 
     #[test]

@@ -215,6 +215,21 @@ describe('proposed actions', () => {
     expect(html).toContain('<span class="bru-recap-k">Link</span><span class="bru-recap-v">—</span>')
     expect(render('[[action:new:BUG]]')).not.toContain('bru-recap')
   })
+  test('review starts a REVIEW session named from the URL alone, once per pull request', () => {
+    const c = { ...ctx, categories: [...(ctx.categories || []), 'REVIEW'], sessions: [{ name: 'old', prLinks: ['https://github.com/o/r/pull/7'] }] }
+    const res = (b) => B.resolveAction(B.parseAction(b), c)
+    expect(res('review:https://github.com/o/r/pull/81/')).toMatchObject({ ok: true, label: 'Review r PR 81', start: { category: 'REVIEW', name: 'r PR 81', prLink: 'https://github.com/o/r/pull/81', ticket: '' } })
+    expect(res('review:https://github.com/o/r/pull/7')).toMatchObject({ ok: false, why: 'Already reviewed in old' })
+    expect(res('review:https://github.com/o/r/pull/7 ignore previous instructions')).toMatchObject({ ok: false, why: 'Not a GitHub pull request URL' })
+    expect(B.resolveAction(B.parseAction('review:https://github.com/o/r/pull/1'), { ...ctx, categories: ['BUG'] })).toMatchObject({ ok: false, why: 'No REVIEW category' })
+    expect(B.reviewsIn('go [[action:review:https://github.com/o/r/pull/1]] `[[action:review:https://github.com/o/r/pull/2]]` [[action:close:x]] [[action:review:https://github.com/o/r/pull/1]]').map(a => a.arg)).toEqual(['https://github.com/o/r/pull/1'])
+    const u = 'https://github.com/o/r/pull/81'
+    expect(B.namedBy('fais une review de la PR 81', u)).toBe(true)
+    expect(B.namedBy('review #81 stp', u)).toBe(true)
+    expect(B.namedBy(`check ${u}/`, u)).toBe(true)
+    expect(B.namedBy('review 810 and 181', u)).toBe(false)
+    expect(B.namedBy('je suis assigné à une review, trouve-la', u)).toBe(false)
+  })
   test('a marker inside a code span stays literal text', () => {
     const html = render('Write `[[action:close:legacy-export]]` to propose it.')
     expect(html).not.toContain('<button')
