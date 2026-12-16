@@ -1696,7 +1696,7 @@ async function openInviteDialog(s) {
     <h2 class="modal-title">Invite models</h2>
     <p class="modal-hint">Invited models read this session and advise its agent, who consults them when a second opinion helps or when you ask. They never write.</p>
     <div class="om-rows">${omRowsHtml(avail, advisorsOf(s))}</div>
-    <p class="om-notice">The invited models read this session's whole conversation, its folder and the code, and what they read is sent to their provider (OpenAI for Codex, GitHub for Copilot, Anthropic for Claude). Their answers come back to this session's agent as advice.</p>
+    <p class="om-notice">The invited models read the recent part of this session's conversation (older turns past a size cap are left out), its folder and the code, and what they read is sent to their provider (OpenAI for Codex, GitHub for Copilot, Anthropic for Claude). Their answers come back to this session's agent as advice.</p>
     <p class="om-error" role="alert" hidden></p>
     <div class="om-external" hidden></div>
     <div class="modal-actions">

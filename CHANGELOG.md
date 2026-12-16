@@ -9,6 +9,17 @@ and this project aims to follow [Semantic Versioning](https://semver.org/).
 > section to the version + date and start a fresh **[Unreleased]** above it.
 
 ## [Unreleased]
+### Changed
+- **Sessions start with less always-loaded instruction.** The bundled skill descriptions
+  are shorter (the procedures stay in the skill bodies, loaded only when a skill runs),
+  and the session-start reminder is a short nudge.
+- **An invited model reads the recent conversation, not the whole transcript.** Older
+  turns past a size cap are left out. The cap is `context.advisorExportBytes` in the
+  config (default 96 KB), overridable with `AO_ASK_EXPORT_TOTAL`.
+- **Brutus does not re-read a dashboard or a memory file that has not changed**, and a
+  new conversation is told only a short form of the older exchanges. His memory file is
+  kept under a cap; older bullets move to `memory-archive.md`. Set `context.brutusModel`
+  to run him on a cheaper model than your coding sessions.
 
 ## [0.29.0] - 2026-12-16
 ### Added

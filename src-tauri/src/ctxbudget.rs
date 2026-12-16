@@ -1,7 +1,9 @@
 //! What the setup costs before the first word is typed: the text Claude Code loads into
 //! every session — the global CLAUDE.md, every installed skill's description, the memory
 //! index — plus the MCP servers whose tool schemas ride along (not measurable from here).
-//! Measured, never trimmed: which skill to drop is the user's call. Doctor says the bill.
+//! Measured, never trimmed here: which of the user's own skills to drop is their call.
+//! The descriptions this app ships are capped in `skills.rs` (bodies load only on invoke).
+//! Doctor says the bill.
 
 #[derive(Clone, Debug, Default)]
 pub struct ContextBudget {

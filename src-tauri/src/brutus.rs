@@ -4,7 +4,7 @@
 
 use serde::Serialize;
 use serde_json::{json, Value};
-use std::io::{BufRead, BufReader};
+use std::io::{BufRead, BufReader, Write};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Mutex;
@@ -19,9 +19,12 @@ const RECENT_CLOSED_DAYS: i64 = 14;
 /// The app's own record of the exchanges, one JSON object per line, in his folder.
 const HISTORY_FILE: &str = "history.jsonl";
 const HISTORY_KEEP: usize = 300;
-/// What a new conversation is told of the earlier ones.
+/// What a new conversation is told of the earlier ones. The newest `RECAP_RECENT`
+/// exchanges keep `RECAP_CHARS`; the older ones in the window keep `RECAP_CHARS_OLDER`.
 const RECAP_EXCHANGES: usize = 8;
+const RECAP_RECENT: usize = 2;
 const RECAP_CHARS: usize = 1200;
+const RECAP_CHARS_OLDER: usize = 280;
 /// A conversation is replaced by a new one, opened on the recap, after this many questions.
 const ROTATE_AFTER: u64 = 30;
 
@@ -31,6 +34,11 @@ pub(crate) struct Plan {
     pub read_dirs: Vec<String>,
     pub resume: Option<String>,
     pub model: Option<String>,
+    /// Prepended to the user message. Volatile on purpose: it stays out of the system
+    /// prompt so that prompt (name and style aside) can be cached across turns.
+    pub turn_note: String,
+    pub dashboard_digest: String,
+    pub memory_digest: String,
 }
 
 pub(crate) fn claude_args(p: &Plan) -> Vec<String> {
@@ -234,12 +242,32 @@ fn read_conversation() -> Option<String> {
 }
 /// `resumed` says the run continued the saved conversation, which adds one question to its count.
 fn write_conversation_at(path: &std::path::Path, id: &str, resumed: bool) -> std::io::Result<()> {
-    let before = std::fs::read_to_string(path).ok()
-        .and_then(|raw| serde_json::from_str::<Value>(&raw).ok())
-        .and_then(|v| v.get("turns").and_then(Value::as_u64))
-        .unwrap_or(1);
+    let prev = std::fs::read_to_string(path).ok().and_then(|raw| serde_json::from_str::<Value>(&raw).ok());
+    let before = prev.as_ref().and_then(|v| v.get("turns").and_then(Value::as_u64)).unwrap_or(1);
     let turns = if resumed { before + 1 } else { 1 };
-    std::fs::write(path, json!({ "sessionId": id, "prompt": prompt_stamp(brutus_agent::agent_source()), "turns": turns }).to_string())
+    let mut v = json!({ "sessionId": id, "prompt": prompt_stamp(brutus_agent::agent_source()), "turns": turns });
+    // A new conversation has not read the files. A resumed one has, and the next turn's
+    // note depends on remembering which digest it read.
+    if resumed {
+        if let Some(w) = prev.as_ref().and_then(|p| p.get("watched")) {
+            v["watched"] = w.clone();
+        }
+    }
+    std::fs::write(path, v.to_string())
+}
+
+fn mark_watched(path: &std::path::Path, name: &str, digest: &str) -> std::io::Result<()> {
+    let mut v = std::fs::read_to_string(path)
+        .ok()
+        .and_then(|raw| serde_json::from_str::<Value>(&raw).ok())
+        .filter(|v| v.is_object())
+        .unwrap_or_else(|| json!({}));
+    let watched = v.as_object_mut().unwrap().entry("watched").or_insert_with(|| json!({}));
+    if !watched.is_object() {
+        *watched = json!({});
+    }
+    watched.as_object_mut().unwrap().insert(name.to_string(), json!({ "digest": digest, "read": true }));
+    std::fs::write(path, v.to_string())
 }
 
 fn history_path() -> std::path::PathBuf {
@@ -253,11 +281,11 @@ fn append_history_at(path: &std::path::Path, at: &str, question: &str, answer: &
     let from = lines.len().saturating_sub(HISTORY_KEEP);
     std::fs::write(path, lines[from..].join("\n") + "\n")
 }
-fn clip(s: &str) -> String {
-    if s.chars().count() <= RECAP_CHARS {
+fn clip_to(s: &str, n: usize) -> String {
+    if s.chars().count() <= n {
         return s.to_string();
     }
-    s.chars().take(RECAP_CHARS).collect::<String>() + " […]"
+    s.chars().take(n).collect::<String>() + " […]"
 }
 /// The message a new conversation starts with: the recent exchanges, then the question.
 /// With no history, the question alone.
@@ -269,17 +297,140 @@ fn with_recap(history: &str, question: &str) -> String {
     let s = |v: &Value, k: &str| v.get(k).and_then(Value::as_str).unwrap_or("").to_string();
     let mut out = String::from(
         "[Your earlier exchanges with the user, oldest first, so you can pick up where you were. \
+         The newest are kept in full; older ones are shortened. \
          Your instructions as they are now decide what you can do, whatever you said then. \
          The full record is history.jsonl in your folder.]\n\n");
-    for v in &all[all.len().saturating_sub(RECAP_EXCHANGES)..] {
-        out += &format!("User ({}): {}\nYou: {}\n\n", s(v, "at"), clip(&s(v, "q")), clip(&s(v, "a")));
+    let slice = &all[all.len().saturating_sub(RECAP_EXCHANGES)..];
+    for (i, v) in slice.iter().enumerate() {
+        let limit = if i + RECAP_RECENT >= slice.len() { RECAP_CHARS } else { RECAP_CHARS_OLDER };
+        out += &format!("User ({}): {}\nYou: {}\n\n", s(v, "at"), clip_to(&s(v, "q"), limit), clip_to(&s(v, "a"), limit));
     }
     out + "[End of the earlier exchanges. The user's new message follows.]\n\n" + question
+}
+
+fn with_note(note: &str, body: &str) -> String {
+    if note.is_empty() { body.to_string() } else { format!("{note}\n\n{body}") }
+}
+
+/// The Generated line carries the clock, which changes every message and must not on its
+/// own count as a new dashboard.
+fn stable_dashboard(md: &str) -> String {
+    md.lines()
+        .map(|l| {
+            if let Some(rest) = l.strip_prefix("Generated ") {
+                if let Some(i) = rest.find(". Knowledge folders:") {
+                    return format!("Generated{}", &rest[i..]);
+                }
+            }
+            l.to_string()
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+const DASH_READ: &str = "[dashboard.md changed or you have not read it in this conversation. Read it before answering about sessions.]";
+const DASH_SAME: &str = "[dashboard.md is unchanged since you read it. Do not read it again unless that read is no longer in this conversation. Open a notes.md only for depth you do not already have, and Grep it rather than reading it whole.]";
+const MEM_FIRST: &str = "[Read memory.md once this conversation. Later turns say if it changed.]";
+const MEM_CHANGED: &str = "[memory.md changed since you read it. Read it again.]";
+const MEM_SAME: &str = "[memory.md is unchanged since you read it. Do not read it again unless that read is no longer in this conversation.]";
+const MEM_EMPTY: &str = "[memory.md has no facts yet. Do not read it.]";
+
+/// What to tell him about one file. `read` only counts when this conversation is the one
+/// that read it (`resumed`). An empty file is not worth a tool call.
+fn watch_note(
+    resumed: bool, watched: Option<&Value>, name: &str, digest: &str, empty: bool, first: &str, changed: &str,
+    same: &str, empty_line: &str,
+) -> String {
+    if empty {
+        return empty_line.to_string();
+    }
+    let entry = watched.and_then(|w| w.get(name));
+    let read = resumed && entry.and_then(|e| e.get("read")).and_then(Value::as_bool).unwrap_or(false);
+    let saved = entry.and_then(|e| e.get("digest")).and_then(Value::as_str).unwrap_or("");
+    if read && saved == digest { same.to_string() } else if read { changed.to_string() } else { first.to_string() }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct TokenUse {
+    pub input_tokens: u64,
+    pub output_tokens: u64,
+    pub cache_read_input_tokens: u64,
+    pub cache_creation_input_tokens: u64,
+}
+
+fn usage_field(v: &Value, k: &str) -> u64 {
+    v.get(k).and_then(Value::as_u64).unwrap_or(0)
+}
+
+/// Token counts from a Claude Code `result` event, when the CLI sent them.
+pub(crate) fn usage_from(line: &str) -> Option<TokenUse> {
+    let v: Value = serde_json::from_str(line).ok()?;
+    if v.get("type").and_then(Value::as_str) != Some("result") {
+        return None;
+    }
+    let u = v.get("usage")?;
+    if !u.is_object() {
+        return None;
+    }
+    Some(TokenUse {
+        input_tokens: usage_field(u, "input_tokens"),
+        output_tokens: usage_field(u, "output_tokens"),
+        cache_read_input_tokens: usage_field(u, "cache_read_input_tokens"),
+        cache_creation_input_tokens: usage_field(u, "cache_creation_input_tokens"),
+    })
+}
+
+fn append_usage(dir: &std::path::Path, plan: &Plan, message_bytes: usize, u: &TokenUse) {
+    let (day, time) = crate::local_date_time().unwrap_or_default();
+    let line = json!({
+        "at": format!("{day} {time}"),
+        "model": plan.model,
+        "resumed": plan.resume.is_some(),
+        "prompt_bytes": plan.agents.len(),
+        "message_bytes": message_bytes,
+        "prompt_tokens_est": plan.agents.len() / 4,
+        "message_tokens_est": message_bytes / 4,
+        "input_tokens": u.input_tokens,
+        "output_tokens": u.output_tokens,
+        "cache_read_input_tokens": u.cache_read_input_tokens,
+        "cache_creation_input_tokens": u.cache_creation_input_tokens,
+    });
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(dir.join("tokens.jsonl")) {
+        let _ = writeln!(f, "{line}");
+    }
+}
+
+fn append_archive(path: &std::path::Path, bullets: &[String]) -> Result<(), String> {
+    if bullets.is_empty() {
+        return Ok(());
+    }
+    let mut existing = std::fs::read_to_string(path).unwrap_or_default();
+    if existing.is_empty() {
+        existing.push_str(
+            "# Memory archive\n\nBullets moved out of memory.md when it grew past the cap. Grep this file; do not read it whole.\n",
+        );
+    }
+    if !existing.ends_with('\n') {
+        existing.push('\n');
+    }
+    let day = crate::local_date_time().map(|(d, _)| d).unwrap_or_else(|| "unknown".into());
+    existing.push_str(&format!("\n## pruned {day}\n"));
+    for b in bullets {
+        existing.push_str(b);
+        existing.push('\n');
+    }
+    crate::atomic_write(path, &existing)
 }
 
 /// `--restricted` ignores ~/.claude/settings.json, so the model is passed explicitly: the
 /// app's own setting, else the one pinned in Claude Code's settings, else none.
 fn resolve_model(cfg: &Value) -> Option<String> {
+    // An explicit assistant model (context.brutusModel) is how a cheaper model answers
+    // dashboard questions without changing the model a coding session runs on.
+    let pinned = cfg.get("context").and_then(|c| c.get("brutusModel")).and_then(Value::as_str).unwrap_or("").trim();
+    if !pinned.is_empty() {
+        return Some(pinned.to_string());
+    }
     let app = cfg.get("claudeModel").and_then(Value::as_str).unwrap_or("").trim().to_string();
     if !app.is_empty() {
         return Some(app);
@@ -360,7 +511,40 @@ pub(crate) fn prepare(live: Vec<Value>, with_history: bool) -> Result<Plan, Stri
     let hist = if with_history { crate::reader::get_historical_sessions_all() } else { json!({}) };
     let md = brutus_home::dashboard_md(&live, &hist, &crate::prstatus::get_pr_status(),
         &knowledge, &cutoff_date(Some(today.as_str()).filter(|t| !t.is_empty())), &format!("{today} {time}"));
-    std::fs::write(dir.join("dashboard.md"), md).map_err(|e| e.to_string())?;
+    std::fs::write(dir.join("dashboard.md"), &md).map_err(|e| e.to_string())?;
+    let dashboard_digest = prompt_stamp(&stable_dashboard(&md));
+
+    let memory_path = dir.join("memory.md");
+    let memory_text = std::fs::read_to_string(&memory_path).unwrap_or_default();
+    let max = config::context_limit(&cfg, "brutusMemoryMaxBytes", 4_096, 512, 65_536);
+    let (kept, archived) = brutus_home::prune_memory(&memory_text, max);
+    // Archive first: a failed trim leaves the facts in memory.md, not only in a local vec.
+    let mut memory_now = memory_text;
+    if !archived.is_empty() {
+        match append_archive(&dir.join("memory-archive.md"), &archived) {
+            Ok(()) => match crate::atomic_write(&memory_path, &kept) {
+                Ok(()) => memory_now = kept,
+                Err(e) => log::warn!("brutus: could not trim memory.md: {e}"),
+            },
+            Err(e) => log::warn!("brutus: could not archive trimmed memory: {e}"),
+        }
+    }
+    let memory_digest = prompt_stamp(&memory_now);
+    let conv: Value = std::fs::read_to_string(conversation_path())
+        .ok()
+        .and_then(|raw| serde_json::from_str(&raw).ok())
+        .unwrap_or(Value::Null);
+    let resume = read_conversation();
+    let watched = conv.get("watched");
+    let resumed = resume.is_some();
+    let turn_note = format!(
+        "{}\n{}",
+        watch_note(resumed, watched, "dashboard.md", &dashboard_digest, false, DASH_READ, DASH_READ, DASH_SAME, ""),
+        watch_note(
+            resumed, watched, "memory.md", &memory_digest, memory_now.trim().is_empty(), MEM_FIRST, MEM_CHANGED, MEM_SAME,
+            MEM_EMPTY,
+        ),
+    );
 
     let a = cfg.get("assistant").cloned().unwrap_or(Value::Null);
     let name = a.get("name").and_then(Value::as_str).unwrap_or("Brutus");
@@ -369,8 +553,11 @@ pub(crate) fn prepare(live: Vec<Value>, with_history: bool) -> Result<Plan, Stri
         dir: dir.to_string_lossy().into_owned(),
         agents: brutus_agent::agents_json(name, style),
         read_dirs,
-        resume: read_conversation(),
+        resume,
         model: resolve_model(&cfg),
+        turn_note,
+        dashboard_digest,
+        memory_digest,
     })
 }
 
@@ -426,11 +613,30 @@ fn run_in(shell: &str, plan: &Plan, message: &str, mut on_event: impl FnMut(Valu
 
     let (mut done, mut missing) = (false, false);
     for line in BufReader::new(stdout).lines().map_while(Result::ok) {
+        if let Some(u) = usage_from(&line) {
+            append_usage(std::path::Path::new(&plan.dir), plan, message.len(), &u);
+        }
         if missing_conversation(&line) {
             missing = true;
             continue;
         }
         for ev in parse_line(&line) {
+            if let Event::Step { tool, target } = &ev {
+                if tool == "Read" {
+                    let watched = if target.ends_with("/memory.md") || target == "memory.md" {
+                        Some(("memory.md", plan.memory_digest.as_str()))
+                    } else if target.ends_with("/dashboard.md") || target == "dashboard.md" {
+                        Some(("dashboard.md", plan.dashboard_digest.as_str()))
+                    } else {
+                        None
+                    };
+                    if let Some((name, digest)) = watched {
+                        if let Err(e) = mark_watched(&conversation_path(), name, digest) {
+                            log::warn!("brutus: could not record the read of {name}: {e}");
+                        }
+                    }
+                }
+            }
             if let Event::Init { session_id } = &ev {
                 if crate::is_valid_session_id(session_id) {
                     // Not fatal to this answer, but the next message will start a new
@@ -498,8 +704,10 @@ pub fn brutus_ask(
     let mut answer: Option<String> = None;
     ask(plan, |p| {
         // A conversation that starts here knows nothing of the earlier ones: tell it.
-        let sent = if p.resume.is_some() { message.clone() }
+        // The turn note is per message and stays out of the cached system prompt.
+        let body = if p.resume.is_some() { message.clone() }
             else { with_recap(&std::fs::read_to_string(history_path()).unwrap_or_default(), &message) };
+        let sent = with_note(&p.turn_note, &body);
         run(p, &sent, |ev| {
             if ev.get("kind").and_then(Value::as_str) == Some("done") && ev.get("is_error").and_then(Value::as_bool) == Some(false) {
                 answer = ev.get("result").and_then(Value::as_str).map(str::to_string);
@@ -667,6 +875,74 @@ mod tests {
     }
 
     #[test]
+    fn older_exchanges_in_the_recap_are_clipped_harder_than_the_latest() {
+        let line = |ch: char| json!({ "at": "t", "q": ch.to_string().repeat(RECAP_CHARS), "a": "short" }).to_string();
+        let history = format!("{}\n{}\n{}\n", line('o'), line('m'), line('n'));
+        let sent = with_recap(&history, "now");
+        assert!(sent.contains(&"n".repeat(RECAP_CHARS)), "the newest exchange stays at the full cap");
+        assert!(sent.contains(&"m".repeat(RECAP_CHARS)), "the previous exchange stays at the full cap");
+        assert!(sent.contains(&"o".repeat(RECAP_CHARS_OLDER)));
+        assert!(!sent.contains(&"o".repeat(RECAP_CHARS_OLDER + 1)), "the older exchange is the short cap");
+    }
+
+    #[test]
+    fn an_unchanged_dashboard_is_not_reread_and_a_new_conversation_reads_it() {
+        let watched = json!({ "dashboard.md": { "digest": "abc", "read": true } });
+        assert_eq!(watch_note(true, Some(&watched), "dashboard.md", "abc", false, "READ", "CHANGED", "SAME", ""), "SAME");
+        assert_eq!(watch_note(true, Some(&watched), "dashboard.md", "zzz", false, "READ", "CHANGED", "SAME", ""), "CHANGED");
+        assert_eq!(watch_note(false, Some(&watched), "dashboard.md", "abc", false, "READ", "CHANGED", "SAME", ""), "READ");
+        assert_eq!(watch_note(true, Some(&json!({})), "memory.md", "x", true, "READ", "CHANGED", "SAME", "EMPTY"), "EMPTY");
+    }
+
+    #[test]
+    fn the_dashboard_digest_ignores_the_clock_and_not_the_rows() {
+        let row = vec![json!({ "name": "a", "category": "FEAT", "status": "idle", "notesPath": "/n" })];
+        let one = brutus_home::dashboard_md(&row, &json!({}), &json!({}), &["/v".into()], "2026-01-01", "2026-09-23 10:00");
+        let two = brutus_home::dashboard_md(&row, &json!({}), &json!({}), &["/v".into()], "2026-01-01", "2026-09-23 11:30");
+        assert_eq!(prompt_stamp(&stable_dashboard(&one)), prompt_stamp(&stable_dashboard(&two)));
+        let other = brutus_home::dashboard_md(&row, &json!({}), &json!({}), &["/w".into()], "2026-01-01", "2026-09-23 10:00");
+        assert_ne!(prompt_stamp(&stable_dashboard(&one)), prompt_stamp(&stable_dashboard(&other)));
+    }
+
+    #[test]
+    fn a_resumed_conversation_keeps_what_it_already_read() {
+        let dir = std::env::temp_dir().join(format!("ao-brutus-watched-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("conversation.json");
+        let id = "1c5e3b6d-ac67-4d56-ac9d-68251bde5e88";
+        std::fs::write(&path, json!({
+            "sessionId": id, "prompt": "old", "turns": 2,
+            "watched": { "dashboard.md": { "digest": "d", "read": true } }
+        }).to_string()).unwrap();
+        write_conversation_at(&path, id, true).unwrap();
+        let v: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(v["turns"], 3);
+        assert_eq!(v["watched"]["dashboard.md"]["read"], true);
+        write_conversation_at(&path, id, false).unwrap();
+        let v: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(v["turns"], 1);
+        assert!(v.get("watched").is_none(), "a new conversation has not read anything");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_result_line_records_token_usage_including_cache_reads() {
+        let u = usage_from(r#"{"type":"result","usage":{"input_tokens":10,"output_tokens":4,"cache_read_input_tokens":80,"cache_creation_input_tokens":2}}"#).unwrap();
+        assert_eq!(u, TokenUse { input_tokens: 10, output_tokens: 4, cache_read_input_tokens: 80, cache_creation_input_tokens: 2 });
+        assert!(usage_from(r#"{"type":"assistant","message":{}}"#).is_none());
+        assert!(usage_from(r#"{"type":"result","result":"hi"}"#).is_none());
+    }
+
+    #[test]
+    fn an_assistant_model_wins_over_the_coding_model() {
+        let cfg = json!({ "context": { "brutusModel": "claude-haiku-4-5" }, "claudeModel": "claude-opus-5" });
+        assert_eq!(resolve_model(&cfg).as_deref(), Some("claude-haiku-4-5"));
+        let cfg = json!({ "context": { "brutusModel": "" }, "claudeModel": "claude-opus-5" });
+        assert_eq!(resolve_model(&cfg).as_deref(), Some("claude-opus-5"));
+    }
+
+    #[test]
     fn the_stamp_depends_only_on_the_text() {
         assert_eq!(prompt_stamp("a"), prompt_stamp("a"));
         assert_ne!(prompt_stamp("a"), prompt_stamp("b"));
@@ -680,6 +956,9 @@ mod tests {
             read_dirs: vec!["/w/BUG".into(), "/v".into()],
             resume: Some("6c985ef4-74a7-4bc7-bd29-c402e13526cb".into()),
             model: Some("claude-opus-5-5[1m]".into()),
+            turn_note: String::new(),
+            dashboard_digest: String::new(),
+            memory_digest: String::new(),
         }
     }
 

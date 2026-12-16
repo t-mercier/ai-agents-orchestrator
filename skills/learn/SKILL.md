@@ -1,17 +1,12 @@
 ---
 name: learn
 description: >-
-  Use PROACTIVELY, the moment something durable is learned — do not wait for the session to
-  end. Writes one atomic note straight into this space's knowledge notes: a preference or
-  correction the user just stated, a fact about their environment or conventions, a gotcha
-  whose workaround cost real time. Priority: preferences & corrections > environment facts >
-  everything else. The test is "does this stop them repeating themselves?". Reusable
-  *procedures* belong in a skill (/skill-propose), not here. Trigger on "/learn", "remember
-  that", "note ça", "mets ça dans le vault" — and just as much on the user's own words
-  landing a preference or correction with no slash command at all: "always"/"toujours",
-  "never"/"jamais", "I prefer"/"je préfère", "don't ... anymore"/"ne ... plus", "from now
-  on"/"à l'avenir", "next time"/"la prochaine fois". That phrasing is the signal, not a
-  literal command — check it on every turn, not only when asked.
+  Use PROACTIVELY the moment something durable is learned — do not wait for close. One
+  knowledge note: a preference, correction, environment fact, or gotcha (keep the failure).
+  Procedures belong in /skill-propose. Trigger on "/learn", "remember that", "note ça",
+  "mets ça dans le vault", and with no slash command on "always"/"toujours",
+  "never"/"jamais", "I prefer"/"je préfère", "don't ... anymore"/"ne ... plus",
+  "from now on"/"à l'avenir", "next time"/"la prochaine fois".
 allowed-tools: Bash Read Write Edit
 argument-hint: "[what to record]"
 ---

@@ -1,10 +1,8 @@
 ---
 name: archive-session
 description: >-
-  Archive a stale session without loading its context — stamps its notes.md as
-  "archived" in the Session history and removes it from active-sessions.json.
-  The note file is kept on disk. Use for sessions that are done or abandoned.
-  Trigger on "/archive-session <slug>", "archive session <slug>".
+  Archive a session: stamp notes.md archived and drop it from active-sessions.json. The
+  file stays on disk. Trigger on "/archive-session <slug>", "archive session <slug>".
 allowed-tools: Bash Read Edit
 argument-hint: "<session-slug>"
 ---

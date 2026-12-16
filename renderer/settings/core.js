@@ -125,6 +125,9 @@
     const cfg = window.CSM_CONFIG || {}
     const out = { version: 2 }
     if (cfg.pinnedSkills) out.pinnedSkills = cfg.pinnedSkills
+    // Token-budget knobs (config.rs `context`). No tab edits them; leaving the key out
+    // would delete a cap or a Brutus model the user set by hand.
+    if (cfg.context) out.context = cfg.context
     const ctx = {}
 
     // Collect from all tabs in order.

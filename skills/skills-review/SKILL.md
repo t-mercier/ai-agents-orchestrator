@@ -1,12 +1,10 @@
 ---
 name: skills-review
 description: >-
-  Review staged skill proposals from ~/.claude/skills-pending/ — list them, show the full
-  content or a real diff, then approve (promote into ~/.claude/skills/) or reject. The path
-  for proposals nobody was present to answer; a proposal made in a live session is settled
-  there and then by /skill-propose Step 3c. Also reports when the learning loop last
-  produced anything, so a silently dead loop is visible. Trigger on "/skills-review",
-  "review pending skills", "revois les skills proposées", "/skills-review approve <name>".
+  Review staged proposals in ~/.claude/skills-pending/: show the content or diff, then
+  approve into ~/.claude/skills/ or reject. Live proposals are settled by /skill-propose.
+  Trigger on "/skills-review", "review pending skills", "revois les skills proposées",
+  "/skills-review approve <name>".
 allowed-tools: Bash Read Write Edit AskUserQuestion
 argument-hint: "[list | show <name> | approve <name> | reject <name>]"
 ---

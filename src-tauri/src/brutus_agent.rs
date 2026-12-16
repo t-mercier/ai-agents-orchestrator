@@ -45,6 +45,8 @@ pub(crate) fn style_block(style: &str) -> &'static str {
 
 /// The `--agents` JSON for one run: the agent file's body, then the name and style the
 /// user chose. Both only ever reach the prompt; the sandbox is the command line's.
+/// Per-turn facts (the dashboard note, the recap) are prepended to the user message in
+/// `brutus.rs`, not baked in here, so this prefix stays stable and the provider can cache it.
 pub(crate) fn agents_json(name: &str, style: &str) -> String {
     let (description, body) = split(agent_source());
     let prompt = format!("{body}\n\n## You\n\nYour name is {name}.\n{}", style_block(style));
@@ -122,6 +124,15 @@ mod tests {
         for c in ["gh search prs", "gh pr view", "gh pr checks", "never try another"] {
             assert!(p.contains(c), "the prompt lacks {c}");
         }
+    }
+
+    #[test]
+    fn the_always_loaded_prompt_stays_under_the_token_budget() {
+        // Sarcastic is the longest style line. Measured ~6.3 KB after the trim (was ~7.5 KB
+        // before per-turn text was kept out of this prompt).
+        let v: serde_json::Value = serde_json::from_str(&agents_json("Brutus", "sarcastic")).unwrap();
+        let n = v["brutus"]["prompt"].as_str().unwrap().len();
+        assert!(n < 6_800, "prompt is {n} bytes; per-turn facts belong in the user message");
     }
 
     #[test]

@@ -268,6 +268,84 @@ pub(crate) fn memory_count(text: &str) -> usize {
     text.lines().filter(|l| l.trim_start().starts_with("- ")).count()
 }
 
+fn bullet_body(line: &str) -> &str {
+    line.trim_start().trim_start_matches("- ").trim_start()
+}
+
+fn is_bullet(line: &str) -> bool {
+    line.trim_start().starts_with("- ")
+}
+
+fn is_pinned(line: &str) -> bool {
+    let b = bullet_body(line);
+    b.starts_with("pin ") || b.starts_with("pin:") || b.contains(" pin")
+}
+
+fn bullet_date(line: &str) -> Option<&str> {
+    let d = bullet_body(line).get(..10)?;
+    let bytes = d.as_bytes();
+    (bytes.len() == 10
+        && bytes[4] == b'-'
+        && bytes[7] == b'-'
+        && bytes.iter().enumerate().all(|(i, c)| i == 4 || i == 7 || c.is_ascii_digit()))
+    .then_some(d)
+}
+
+/// Drop the oldest unpinned bullets until `text` fits in `max_bytes`. The kept file and
+/// the removed bullets (oldest first) are returned. A bullet is pinned when its text
+/// starts with `pin` or contains ` pin`, so a preference the user wants kept survives a
+/// trim. Non-bullet lines (the heading) stay. Under the cap, `text` is returned as-is.
+pub(crate) fn prune_memory(text: &str, max_bytes: usize) -> (String, Vec<String>) {
+    if text.len() <= max_bytes {
+        return (text.to_string(), Vec::new());
+    }
+    let newline = text.ends_with('\n');
+    let lines: Vec<&str> = text.lines().collect();
+    // Undated bullets go first (file order), then dated ones, oldest date first.
+    let mut order: Vec<usize> = lines
+        .iter()
+        .enumerate()
+        .filter(|(_, l)| is_bullet(l) && !is_pinned(l) && bullet_date(l).is_none())
+        .map(|(i, _)| i)
+        .collect();
+    let mut dated: Vec<(String, usize)> = lines
+        .iter()
+        .enumerate()
+        .filter(|(_, l)| is_bullet(l) && !is_pinned(l))
+        .filter_map(|(i, l)| bullet_date(l).map(|d| (d.to_string(), i)))
+        .collect();
+    dated.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)));
+    for (_, i) in dated {
+        if !order.contains(&i) {
+            order.push(i);
+        }
+    }
+    let render = |dropped: &std::collections::BTreeSet<usize>| {
+        let mut s = lines
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| !dropped.contains(i))
+            .map(|(_, l)| *l)
+            .collect::<Vec<_>>()
+            .join("\n");
+        if newline && !s.is_empty() {
+            s.push('\n');
+        }
+        s
+    };
+    let mut dropped = std::collections::BTreeSet::new();
+    let mut archived = Vec::new();
+    for i in order {
+        dropped.insert(i);
+        archived.push(lines[i].to_string());
+        let kept = render(&dropped);
+        if kept.len() <= max_bytes {
+            return (kept, archived);
+        }
+    }
+    (render(&dropped), archived)
+}
+
 /// True when `cwd` is Brutus's folder — his runs are Claude Code processes like any other,
 /// and must not be listed as sessions.
 pub(crate) fn is_brutus_cwd(cwd: &str) -> bool {
@@ -481,5 +559,36 @@ mod tests {
     fn memory_counts_bullets_only() {
         assert_eq!(memory_count("# Memory\n\n- 2026-09-23 likes short answers\n- x\ntext\n"), 2);
         assert_eq!(memory_count(""), 0);
+    }
+
+    #[test]
+    fn memory_under_the_cap_is_left_alone_including_its_bytes() {
+        let text = "# Memory\n\n- 2026-09-23 likes short answers\n";
+        let (kept, archived) = prune_memory(text, 4_096);
+        assert_eq!(kept, text);
+        assert!(archived.is_empty());
+    }
+
+    #[test]
+    fn memory_prune_drops_undated_then_oldest_and_keeps_pins_and_the_heading() {
+        let text = "\
+# Memory
+
+- 2026-01-01 old fact
+- 2026-06-01 newer fact
+- pin: keep me forever and this line is long
+- undated leftover
+";
+        let (kept, archived) = prune_memory(text, 90);
+        assert!(kept.starts_with("# Memory\n"), "{kept}");
+        assert!(kept.contains("2026-06-01 newer fact"), "{kept}");
+        assert!(kept.contains("pin: keep me forever"), "{kept}");
+        assert!(!kept.contains("undated"), "{kept}");
+        assert!(!kept.contains("2026-01-01"), "{kept}");
+        assert!(kept.len() <= 90, "{} bytes:\n{kept}", kept.len());
+        assert_eq!(
+            archived,
+            vec!["- undated leftover".to_string(), "- 2026-01-01 old fact".to_string()]
+        );
     }
 }

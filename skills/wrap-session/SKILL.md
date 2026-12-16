@@ -1,11 +1,9 @@
 ---
 name: wrap-session
 description: >-
-  Wrap up a session UNATTENDED — the headless twin of /close-session, run by the
-  dashboard's Close button. Summarises the conversation into the notes.md it is given,
-  refreshes the PR / ticket frontmatter, and stamps the Session history entry that marks
-  the session Closed. Asks nothing, distils nothing, proposes nothing. Trigger on
-  "/wrap-session <notes_path> <session_id>".
+  Unattended twin of /close-session, from the dashboard's Close button. Summarise into the
+  given notes.md, refresh PR and ticket frontmatter, and stamp the session Closed. Asks
+  nothing. Trigger on "/wrap-session <notes_path> <session_id>".
 allowed-tools: Bash Read Edit
 argument-hint: "<notes_path> <session_id>"
 ---

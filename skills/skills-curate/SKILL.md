@@ -1,12 +1,10 @@
 ---
 name: skills-curate
 description: >-
-  Periodic curation pass over the skill collection — refreshes usage from the transcripts,
-  reports the active/stale/archived state machine, and looks for clusters that should be
-  ONE skill with labelled subsections instead of N near-siblings. Every outcome is a STAGED
-  proposal for /skills-review; nothing is ever deleted, and only agent-proposed skills are
-  moved. Trigger on "/skills-curate", "curate the skills", "cure les skills", "on a trop de
-  skills qui se recoupent".
+  Periodic pass over the skill collection: usage, active/stale/archived, and near-duplicate
+  clusters. Every outcome is a staged proposal for /skills-review; nothing is deleted.
+  Trigger on "/skills-curate", "curate the skills", "cure les skills",
+  "on a trop de skills qui se recoupent".
 allowed-tools: Bash Read Write Edit
 argument-hint: "[--include-mine]"
 ---

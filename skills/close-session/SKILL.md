@@ -1,14 +1,11 @@
 ---
 name: close-session
 description: >-
-  Wrap up the active session: resolve its registered notes.md, summarise what
-  this session did (Decisions, Files touched, Open questions, Next steps), update
-  those sections, and append a Session history entry. If knowledge notes are enabled in
-  config, distils a short atomic note to the matching vault.
-  Trigger ONLY on an explicit request to END the session: "/close-session",
-  "wrap up", "ferme la session". Never on an intent to merely persist notes —
-  "save session notes" belongs to /save-session, and closing a session the user
-  did not ask to close takes it out of their Running list.
+  End the active session: summarise Decisions, Files touched, Open questions and Next
+  steps into its notes.md, append Session history, and distil a knowledge note when that
+  is enabled. Trigger ONLY on "/close-session", "wrap up", "ferme la session". Never on
+  "save session notes" — that is /save-session. Do not close a session the user did not
+  ask to close.
 allowed-tools: Bash Read Edit Write
 argument-hint: ""
 ---

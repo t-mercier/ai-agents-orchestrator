@@ -1,10 +1,9 @@
 ---
 name: sync-refs
 description: >-
-  Bring a session's tickets and pull requests back in line with reality — run UNATTENDED by
-  the dashboard's Sync button. Reads the tracker for each ticket's current status and asks
-  `gh` for the pull requests that belong to this session's work, then rewrites the
-  frontmatter, dropping the extra tickets the user is not assigned to. Touches nothing else. Trigger on "/sync-refs <notes_path>".
+  Unattended, from the dashboard's Sync button: refresh this session's ticket statuses and
+  pull requests, then rewrite that frontmatter and nothing else. Trigger on
+  "/sync-refs <notes_path>".
 allowed-tools: Bash Read Edit
 argument-hint: "<notes_path>"
 ---
