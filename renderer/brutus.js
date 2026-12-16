@@ -32,7 +32,7 @@
 
   // How big each home is, kept per viewer. Neither grows past half the window's width: he
   // sits beside the work, he does not cover it.
-  const SIDE_KEY = 'csm.brutusSideW', BUBBLE_KEY = 'csm.brutusBubble'
+  const SIDE_KEY = 'csm.brutusSideW', BUBBLE_KEY = 'csm.brutusBubble', SPOT_KEY = 'csm.brutusSpot'
   const MIN_W = 320, MIN_H = 360
   const maxW = () => Math.max(MIN_W, Math.floor(window.innerWidth * 0.5))
   const maxH = () => Math.max(MIN_H, window.innerHeight - 100)
@@ -40,6 +40,25 @@
   const size = {
     side: Number(store.get(SIDE_KEY, 400)) || 400,
     bubble: (() => { try { return JSON.parse(store.get(BUBBLE_KEY, 'null')) || { w: 380, h: 560 } } catch { return { w: 380, h: 560 } } })(),
+  }
+  // Where the bubble sits, as its distance from the window's right and bottom edges. He can
+  // be dragged anywhere, but always stays fully inside the window, even after it shrinks.
+  const spot = (() => { try { return JSON.parse(store.get(SPOT_KEY, 'null')) || { r: 18, b: 36 } } catch { return { r: 18, b: 36 } } })()
+  const fabAt = () => {
+    const f = document.querySelector('.bru-fab'), w = f?.offsetWidth || 56, h = f?.offsetHeight || 56
+    return { r: clamp(spot.r, 4, window.innerWidth - w - 4), b: clamp(spot.b, 4, window.innerHeight - h - 4) }
+  }
+  function placeFab(fab) {
+    if (!fab) return
+    const { r, b } = fabAt()
+    fab.style.right = `${r}px`; fab.style.bottom = `${b}px`
+  }
+  // The open bubble opens just above him, and shifts to stay on screen when he is near an
+  // edge, so its grips (left and top) are always reachable.
+  function placeBubble(panel) {
+    const { r, b } = fabAt(), w = panel.offsetWidth, h = panel.offsetHeight
+    panel.style.right = `${clamp(r + 2, 8, Math.max(8, window.innerWidth - w - 8))}px`
+    panel.style.bottom = `${clamp(b + 44, 8, Math.max(8, window.innerHeight - h - 8))}px`
   }
   function applySize(panel) {
     if (!panel) return
@@ -50,6 +69,7 @@
     } else if (panel.classList.contains('v-A')) {
       panel.style.width = `${clamp(size.bubble.w, MIN_W, maxW())}px`
       panel.style.height = `${clamp(size.bubble.h, MIN_H, maxH())}px`
+      placeBubble(panel)
     }
   }
   // Drag a grip: the side panel grows leftwards; the bubble is anchored bottom-right, so
@@ -81,6 +101,36 @@
       store.set(SIDE_KEY, String(size.side))
       store.set(BUBBLE_KEY, JSON.stringify(size.bubble))
       if (window.fitActiveTerminal) window.fitActiveTerminal()
+    }
+    document.addEventListener('mousemove', move)
+    document.addEventListener('mouseup', up)
+  }
+
+  // Drag the bubble to move him. A press that moves less than 4px is still a click. His
+  // status refresh re-renders the bubble mid-drag, so each move looks it up again.
+  let justDragged = false
+  function dragFab(e) {
+    if (e.button !== 0) return
+    const x0 = e.clientX, y0 = e.clientY, from = fabAt()
+    let moved = false
+    const move = (ev) => {
+      const dx = ev.clientX - x0, dy = ev.clientY - y0
+      if (!moved && Math.hypot(dx, dy) < 4) return
+      if (!moved) { moved = true; document.body.classList.add('bru-moving') }
+      spot.r = from.r - dx; spot.b = from.b - dy
+      Object.assign(spot, fabAt())
+      placeFab(document.querySelector('.bru-fab'))
+      const panel = document.querySelector('.bru-panel.v-A')
+      if (panel) placeBubble(panel)
+    }
+    const up = () => {
+      document.removeEventListener('mousemove', move)
+      document.removeEventListener('mouseup', up)
+      if (!moved) return
+      document.body.classList.remove('bru-moving')
+      justDragged = true
+      setTimeout(() => { justDragged = false }, 0)
+      store.set(SPOT_KEY, JSON.stringify(spot))
     }
     document.addEventListener('mousemove', move)
     document.addEventListener('mouseup', up)
@@ -168,10 +218,15 @@
     if (state.home === 'bubble') {
       const fab = document.createElement('button')
       fab.className = 'bru-fab'; fab.type = 'button'
-      fab.title = `${name()} (${kbd()} to ask quickly) — right-click for options`
+      fab.title = `${name()} (${kbd()} to ask quickly). Drag to move, right-click for options`
       fab.setAttribute('aria-label', name())
       fab.innerHTML = av('xl', false, true)
-      fab.onclick = () => { state.homeOpen = !state.homeOpen; render(); if (state.homeOpen) freshen() }
+      placeFab(fab)
+      fab.onmousedown = dragFab
+      fab.onclick = () => {
+        if (justDragged) { justDragged = false; return }
+        state.homeOpen = !state.homeOpen; render(); if (state.homeOpen) freshen()
+      }
       fab.oncontextmenu = (e) => { e.preventDefault(); menu(e.clientX, e.clientY) }
       document.body.appendChild(fab)
     }

@@ -110,3 +110,32 @@ test('a click outside the bubble folds it; inside, it stays; the side panel stay
   await page.mouse.click(300, 450)
   await expect(page.locator('.bru-panel.v-C')).toBeVisible()
 })
+
+test('the bubble can be dragged anywhere, stays in the window, and is remembered', async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 900 })
+  await page.goto('/index.html')
+  await page.waitForFunction(() => window.__SHOT_READY__ === true, { timeout: 15_000 })
+  await page.evaluate(() => { try { localStorage.removeItem('csm.brutusSpot') } catch {} ; window.CSMBrutusUI.setHome('bubble') })
+  const fab = page.locator('.bru-fab')
+  const a = await fab.boundingBox()
+  await page.mouse.move(a.x + 28, a.y + 28); await page.mouse.down()
+  await page.mouse.move(a.x - 600, a.y - 400, { steps: 8 }); await page.mouse.up()
+  const b = await fab.boundingBox()
+  expect(Math.round(a.x - b.x)).toBeGreaterThan(560)
+  expect(Math.round(a.y - b.y)).toBeGreaterThan(360)
+  // The drag did not toggle the panel.
+  const open = await page.locator('.bru-panel.v-A').count()
+  // Past the edge he stops inside the window.
+  await page.mouse.move(b.x + 28, b.y + 28); await page.mouse.down()
+  await page.mouse.move(-500, -500, { steps: 8 }); await page.mouse.up()
+  const c = await fab.boundingBox()
+  expect(c.x).toBeGreaterThanOrEqual(0); expect(c.y).toBeGreaterThanOrEqual(0)
+  expect(await page.locator('.bru-panel.v-A').count()).toBe(open)
+  expect(JSON.parse(await page.evaluate(() => localStorage.getItem('csm.brutusSpot'))).r).toBeGreaterThan(1000)
+  // A plain click still opens him, and the bubble opens fully on screen next to him.
+  if (open) await fab.click()
+  await expect(page.locator('.bru-panel.v-A')).toHaveCount(0)
+  await fab.click()
+  const panel = await page.locator('.bru-panel.v-A').boundingBox()
+  expect(panel.x).toBeGreaterThanOrEqual(0); expect(panel.y).toBeGreaterThanOrEqual(0)
+})
