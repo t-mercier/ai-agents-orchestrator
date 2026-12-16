@@ -2,7 +2,7 @@
 
 # AI Agents Orchestrator
 
-**Stop explaining your project to Claude every morning.** A tiny native dashboard that gives your Claude Code sessions a persistent memory, so your agent grows with you. macOS & Linux.
+**Stop explaining your project to Claude every morning.** A tiny native app that gives your Claude Code sessions a persistent memory, with Brutus, an orchestrator who helps you run them in parallel. macOS & Linux.
 
 [![Live site](https://img.shields.io/badge/%F0%9F%8C%90%20Live%20site-visit-9b8cff?style=for-the-badge)](https://t-mercier.github.io/ai-agents-orchestrator/)
 
@@ -61,7 +61,7 @@ Four things you shouldn't have to do twice — each one something you already wo
 - **Day one is gone by day two.** A long session gets compacted, and the next conversation starts from nothing. → A `notes.md` per session keeps the goal, the decisions, the next steps and the session id, so a fresh conversation picks the thread back up.
 - **Every session starts knowing nothing about your project.** → A folder of knowledge notes per space: `/learn` writes into it as the agent learns, `/route` reads it back before you open the code.
 - **You correct the same mistake forever.** → When a session teaches it a procedure, it proposes a skill and shows you the exact wording. Nothing runs until you say yes.
-- **You are the bottleneck, not the agents.** Which session needs an answer? Which finished an hour ago? → All of them in one window, as a list or a kanban, one click back in.
+- **You are the bottleneck, not the agents.** Which session needs an answer? Which finished an hour ago? → Ask Brutus, the orchestrator: he knows where every session stands, starts new ones and passes your instructions on. All of them sit in one window, as a list or a kanban, one click back in.
 
 ## Features
 
@@ -82,11 +82,11 @@ Four things you shouldn't have to do twice — each one something you already wo
 - **Codex and Copilot too** *(preview)* — start a **Codex** or **GitHub Copilot** session from **＋New**, next to your Claude Code ones. It runs in the built-in terminal, keeps its memory in the same `notes.md`, and its card shows when it is busy, idle or waiting on you. The session skills (`/save-session`, `/learn`, `/route`…) run in Claude Code only for now, and Copilot needs version 1.0 or later.
 - **A second opinion from other models** — on a running session, **Invite models…** lets GPT (through Codex), Copilot or another Claude model read the session — its conversation, notes and code — and advise its agent, who consults them when a review or another view helps, or when you ask. They never write. Each answer shows in the session's terminal and in its **Other models** thread.
 
-### Brutus, the one you ask
+### Brutus, your orchestrator
 
 ![Brutus's ⌘K palette over the List, answering which sessions are waiting on you, with the sessions as chips and his bubble in the corner](docs/media/brutus.png)
 
-Ask **Brutus** anything about your sessions — *what's waiting on me?*, *brief me on
+Brutus is the one assistant you talk to about all your parallel sessions. Ask him anything about them — *what's waiting on me?*, *brief me on
 FEAT-1842*, *what did I decide last week?* — from the bubble in the corner, a panel docked on
 the right, or **⌘K** from anywhere in the app. He reads the dashboard and the sessions' notes,
 answers with the sessions as clickable chips, and keeps a memory of what you tell him, so he
@@ -98,6 +98,8 @@ He also does the chores you ask for. Tell him what changed and he updates that s
 Ask him to archive, close, pause, sync or resume a session, move it on the board or start a new
 one, and he answers with a button: nothing happens until you click it, and the click goes through
 the same control and the same confirmation as in the app.
+
+He moves the work along too. Ask for a new session and he shows its category, title and ticket for you to check, then one click on **Start** runs it. Tell him what a session should do next and he proposes a **Send to** button: after you confirm, he sends your message to that session, opening it first when it is closed. Ask about your pull requests (*what reviews are waiting on me?*, *where is PR 81?*) and he looks them up on GitHub, read-only. Ask him to review one and he starts the review session; that is the one action that starts without a button, when you named the pull request or GitHub says it is waiting on you.
 
 ### Two ways to look at your work
 
@@ -456,7 +458,7 @@ Under the hood each import runs `/import-session`, which writes the `notes.md` a
 > [!NOTE]
 > ## What's new
 >
-> - 💬 **Brutus, the one you ask** — *what's waiting on me?*, *brief me on FEAT-1842*, *what did I decide last week?* From the bubble, a docked panel or **⌘K**. He answers with the sessions as clickable chips, remembers what you tell him, updates a session's notes when you ask, proposes archive, close, sync or a board move as a button you click, passes your instructions on to a session when you click **Send to**, looks up your pull requests, and starts a review when you ask. Name him and pick his style in **Settings → AI Companion**.
+> - 💬 **Brutus, your orchestrator** — *what's waiting on me?*, *brief me on FEAT-1842*, *what did I decide last week?* From the bubble, a docked panel or **⌘K**. He answers with the sessions as clickable chips, remembers what you tell him, updates a session's notes when you ask, proposes archive, close, sync or a board move as a button you click, passes your instructions on to a session when you click **Send to**, looks up your pull requests, and starts a review when you ask. Name him and pick his style in **Settings → AI Companion**.
 > - ↕ **Order, group and sort every tab** — groups and drag-to-order now work on Closed and Archived too, and **Sort** orders each category by last update or ticket number.
 > - ⟳ **Sync realigns a session with reality** — one button: ticket statuses read from your tracker, and any pull request opened since the last checkpoint attached. **Sync all**, in the titlebar, does it for every open session at once — one `gh` batch, then the agents one at a time. Nothing runs in the background.
 > - 🔀 **Pull requests carry their state** — open, merged, closed or draft, on the card and spelled out with each PR's title in the detail panel.

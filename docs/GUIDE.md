@@ -9,7 +9,27 @@ A **session** is one Claude Code conversation, working in one folder — a ticke
 - **You** run the skills (`/start-session`, `/close-session`, …) *inside Claude Code* to create and wrap up sessions.
 - **The app** watches them all and shows you what's happening. It only *reads* your files — it never creates or moves your folders. (The launcher buttons just trigger the skills for you.)
 
+- **Brutus** is the orchestrator: one assistant who has read every session's notes. You ask him where things stand and tell him what to do next, and he proposes each action as a button for you to click.
+
 Each session keeps a **`notes.md`** next to its code: the goal, key decisions, next steps, and a short history. That file is the session's memory — it's what lets you walk away and pick up cleanly later.
+
+## Brutus, your orchestrator
+
+Brutus sits in the bubble in the corner, in a panel docked on the right, or behind **⌘K**. He is how you run many sessions without opening each one.
+
+| You ask | He does |
+|---|---|
+| *"What's waiting on me?"*, *"brief me on FEAT-1842"* | Answers from the dashboard and the sessions' notes, with each session as a chip you can click. |
+| *"Open a session for this ticket"* | Shows the category, title, link and ticket. One click on **Start** runs it. |
+| *"Tell that session to rebase first"* | Proposes a **Send to** button. After you confirm, your message goes to that session, which opens first if it was closed. |
+| *"What reviews are waiting on me?"*, *"where is PR 81?"* | Looks the pull requests up on GitHub. He only reads them. |
+| *"Review PR 81 in that repo"* | Starts the review session. This is the one action with no button, when you named the pull request or GitHub says it is waiting on you. |
+| *"Archive it"*, *"close it"*, *"sync it"* | Answers with a button. Nothing happens until you click it. |
+| *"Note that we dropped the cache"* | Updates that session's `notes.md` and says what he changed. |
+
+He never speaks first: he answers when you ask. **Settings → AI Companion** renames him, changes his style, or turns him off.
+
+A session does not have to be a Claude Code one. **＋New** also starts **Codex** and **GitHub Copilot** sessions, in preview: they appear in the dashboard beside the others and keep their memory in the same `notes.md`, but the session skills run in Claude Code only for now.
 
 ## The four states
 

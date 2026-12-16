@@ -3,10 +3,10 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>AI Agents Orchestrator — all your AIs, all your projects, one memory</title>
+<title>AI Agents Orchestrator: stop explaining your project to Claude every morning</title>
 <meta name="description" content="Every Claude Code session keeps a notes.md beside its code, writes what it learns into a folder of knowledge notes, and proposes a skill when it learns a procedure — nothing active until you say yes. A tiny local-first dashboard for macOS &amp; Linux." />
 <meta property="og:title" content="AI Agents Orchestrator" />
-<meta property="og:description" content="All your AIs. All your projects. One memory. Every session keeps its notes beside the code, and the agent reads them back before it digs. Local-first: it reaches the network when you press Sync or Close, and to check for a new version of itself." />
+<meta property="og:description" content="Stop explaining your project to Claude every morning. Every session keeps its notes beside the code, and Brutus, your orchestrator, tells you which one needs you. Local-first: it reaches the network when you press Sync or Close, when you ask Brutus about a pull request, and to check for a new version of itself." />
 <meta property="og:image" content="media/landing.png" />
 <meta property="og:type" content="website" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -366,8 +366,8 @@
   <div class="v4-wrap">
     <section class="hero">
       <div>
-        <h1 id="hl">All your <span class="v">AIs.</span><br>All your projects.<br>One <span class="t">memory.</span></h1>
-        <p class="sub4"><b>Claude, GPT and Copilot share what you teach them</b>, and every project picks up where you left off.</p>
+        <h1 id="hl">Stop explaining your project to <span class="v">Claude</span> every <span class="t">morning.</span></h1>
+        <p class="sub4"><b>Every session keeps a memory that survives compaction.</b> And Brutus, your orchestrator, runs your parallel sessions with you.</p>
         <div class="cta4"><a class="btn4" href="#get-started">Download for macOS</a><a class="link4" href="#how">See how it learns</a></div>
         <p class="meta4">Free · macOS and Linux · works with Claude Code, Codex and Copilot</p>
       </div>
@@ -436,7 +436,7 @@
       <div class="ps-row">
         <div class="ps-p"><h3 class="ps-h">You're the one keeping track of ten sessions.</h3><p>Run several in parallel and you become the one holding the state. Which needs an answer? Which finished an hour ago? Where does each one live?</p></div>
         <div class="ps-arrow" aria-hidden="true">→</div>
-        <div class="ps-s"><h3 class="ps-h">All ten, in one window.</h3><p><a href="#features">A dashboard over all of them</a> — a list or a kanban, one click back in, and Doctor and Clean for when it gets away from you.</p></div>
+        <div class="ps-s"><h3 class="ps-h">Brutus keeps track of all ten.</h3><p><a href="#brutus">One orchestrator over every session</a>: ask him which one needs you, and he opens it, briefs you, or passes your instructions on. <a href="#features">The dashboard</a> shows them all in one window.</p></div>
       </div>
     </div>
   </div>
@@ -488,20 +488,22 @@
 <section id="brutus">
   <div class="wrap">
     <div class="section-head reveal">
-      <p class="eyebrow">New in 0.26 · Brutus</p>
-      <h2>Ask Brutus what's waiting on you.</h2>
-      <p class="lead">He has read every session's notes, so you don't open ten of them to find out where you are. Ask from the bubble in the corner, a panel docked on the right, or <kbd>⌘K</kbd> from anywhere in the app.</p>
+      <p class="eyebrow">Brutus, your orchestrator</p>
+      <h2>One assistant to run all your parallel sessions.</h2>
+      <p class="lead">He has read every session's notes, so you don't open ten of them to find out where you are. Ask him what needs you, tell him what a session should do next, and he takes it from there. He is in the bubble in the corner, a panel docked on the right, or <kbd>⌘K</kbd> from anywhere in the app.</p>
     </div>
     <div class="feature">
       <div class="copy reveal">
-        <h3>One question, every session</h3>
+        <h3>You talk to one, he handles the rest</h3>
         <p>He answers with the sessions as chips: click one and its card opens. And he remembers what you tell him, so he gets better the more you use him.</p>
         <ul>
-          <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m20 6-11 11-5-5"/></svg> <span><em>"What's waiting on me?"</em>, <em>"brief me on FEAT-1842"</em>, <em>"what did I decide last week?"</em></span></li>
-          <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m20 6-11 11-5-5"/></svg> <span><kbd>⌘K</kbd> opens him over whatever you are doing; <kbd>Esc</kbd> puts him away</span></li>
+          <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m20 6-11 11-5-5"/></svg> <span><strong>He knows where everything stands.</strong> <em>"What's waiting on me?"</em>, <em>"brief me on FEAT-1842"</em>, <em>"what did I decide last week?"</em></span></li>
+          <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m20 6-11 11-5-5"/></svg> <span><strong>He starts the work.</strong> Ask for a new session and he shows you its category, title and ticket: one click on <strong>Start</strong> and it runs</span></li>
+          <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m20 6-11 11-5-5"/></svg> <span><strong>He passes your instructions on.</strong> Tell him what a session should do next, confirm, and he sends it there, opening the session first if it is closed</span></li>
+          <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m20 6-11 11-5-5"/></svg> <span><strong>He follows your pull requests.</strong> <em>"What reviews are waiting on me?"</em>, <em>"where is PR 81?"</em>: he looks them up on GitHub. Ask him to review one and he starts the review session</span></li>
+          <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m20 6-11 11-5-5"/></svg> <span><strong>He tidies up.</strong> Archive, close, pause, sync or move a session on the board, and a <strong>Close</strong> button on each review whose pull request is merged. Tell him what changed and he updates that session's notes</span></li>
+          <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m20 6-11 11-5-5"/></svg> <span><strong>He proposes, you click.</strong> Every action comes as a button, and nothing runs until you click it. The one exception is a review you ask him for: it starts right away when you named the pull request or GitHub says it is waiting on you</span></li>
           <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m20 6-11 11-5-5"/></svg> <span>Name him, and pick his style: concise, friendly, casual, nerdy or sarcastic</span></li>
-          <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m20 6-11 11-5-5"/></svg> <span><strong>He proposes, you click.</strong> Ask him to archive, close, sync or move a session on the board, and he answers with a button. Nothing runs until you click it</span></li>
-          <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m20 6-11 11-5-5"/></svg> <span>Tell him what changed and he updates that session's notes. No MCP servers, no network tools, and he writes only his memory, your documents and the notes you ask him to update</span></li>
         </ul>
       </div>
       <div class="shot reveal">
@@ -710,20 +712,20 @@
     <div class="section-head reveal">
       <p class="eyebrow">Local-first by design</p>
       <h2>It reads your disk. It never phones home.</h2>
-      <p class="lead">AI Agents Orchestrator is a projection of state Claude Code already writes to disk. It reaches the network when you press <strong>Sync</strong> or <strong>Close</strong> — Sync reads your tracker and your pull requests, Close runs <code>gh pr view</code> to attach the PR while it files the session — and to ask GitHub whether a newer version exists, which Settings turns off. Nothing else reaches out, and nothing runs in the background. It is read-only on your session data otherwise: it writes when you archive a session, save a PR link or ticket, tick a repair in Doctor, tick an archive-or-delete in Clean, or let it bring its own skills up to this version.</p>
+      <p class="lead">AI Agents Orchestrator is a projection of state Claude Code already writes to disk. It reaches the network when you press <strong>Sync</strong> or <strong>Close</strong> — Sync reads your tracker and your pull requests, Close runs <code>gh pr view</code> to attach the PR while it files the session — when you ask Brutus about your pull requests, which he only reads, and to ask GitHub whether a newer version exists, which Settings turns off. Nothing else reaches out, and nothing runs in the background. It is read-only on your session data otherwise: it writes when you archive a session, save a PR link or ticket, tick a repair in Doctor, tick an archive-or-delete in Clean, or let it bring its own skills up to this version.</p>
     </div>
     <div class="secgrid">
       <div class="sec reveal"><h4><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></svg> Quoted, never raw</h4><p>The one command that needs a shell quotes every value it passes; everything else spawns with separate args.</p></div>
       <div class="sec reveal"><h4><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg> Allowlisted inputs</h4><p>Paths, branches and PR URLs are validated against strict patterns before use.</p></div>
       <div class="sec reveal"><h4><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg> Sandboxed writes</h4><p>Every write is one you triggered — archive, PR link or ticket, a Doctor repair, a Clean archive-or-delete — atomic and confined under your configured roots.</p></div>
-      <div class="sec reveal"><h4><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></svg> Offline until you ask</h4><p>No timer, no telemetry, no background fetch. Nothing leaves the machine until you press Sync or Close.</p></div>
+      <div class="sec reveal"><h4><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></svg> Offline until you ask</h4><p>No timer, no telemetry, no background fetch. Nothing leaves the machine until you press Sync or Close, or ask Brutus about a pull request.</p></div>
     </div>
 
     <div class="trust reveal">
       <span><b>Never writes</b> your transcripts</span>
-      <span><b>No</b> network calls until Sync or Close</span>
+      <span><b>No</b> network calls until you ask for one</span>
       <span><b>No</b> secrets stored</span>
-      <span><b>683</b> tests</span>
+      <span><b>800+</b> tests</span>
     </div>
   </div>
 </section>
