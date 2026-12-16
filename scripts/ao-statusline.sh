@@ -74,18 +74,21 @@ sessions = prev.get("sessions") if isinstance(prev.get("sessions"), dict) else {
 
 now = int(time.time() * 1000)
 rl = dig(d, "rate_limits")
-def keepg(newv, key): return newv if newv is not None else g_prev.get(key)
-g = {
-    "fiveHourPct": keepg(num(dig(d, "rate_limits.five_hour.used_percentage")), "fiveHourPct"),
-    "sevenDayPct": keepg(num(dig(d, "rate_limits.seven_day.used_percentage")), "sevenDayPct"),
-    "updatedAt": now,
-}
-fh = reset_for(rl, "five_hour", "five-hour")
-sd = reset_for(rl, "seven_day", "seven-day")
-fh = fh if fh is not None else g_prev.get("fiveHourResetsAt")
-sd = sd if sd is not None else g_prev.get("sevenDayResetsAt")
-if fh is not None: g["fiveHourResetsAt"] = fh
-if sd is not None: g["sevenDayResetsAt"] = sd
+# A window's figure is kept from the previous run only until that window resets. Claude
+# Code no longer sends rate_limits on usage-based plans, and keeping the last figure for
+# ever froze the bar at a number that no longer meant anything.
+g = {"updatedAt": now}
+for pk, rk, keys in (("fiveHourPct", "fiveHourResetsAt", ("five_hour", "five-hour")),
+                     ("sevenDayPct", "sevenDayResetsAt", ("seven_day", "seven-day"))):
+    pct = num(dig(d, "rate_limits." + keys[0] + ".used_percentage"))
+    reset = reset_for(rl, *keys)
+    if pct is None:
+        old = g_prev.get(rk)
+        if isinstance(old, (int, float)) and old > now and g_prev.get(pk) is not None:
+            pct, reset = g_prev.get(pk), old
+    if pct is not None:
+        g[pk] = pct
+        if reset is not None: g[rk] = reset
 
 # Per-session model + context (merge-preserve), keyed by session_id when present.
 sid = dig(d, "session_id")

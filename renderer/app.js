@@ -1698,6 +1698,8 @@ async function refreshUsage() {
   // Helper: create a single bar (5h, 7d, or ctx).
   const makeBar = (label, pct, resetsAt) => {
     if (typeof pct !== 'number' || pct < 0) return null
+    // A window that has already reset says nothing about now: hide it, never freeze it.
+    if (typeof resetsAt === 'number' && resetsAt <= Date.now()) return null
 
     const item = document.createElement('div')
     item.className = 'usage-bar-item'

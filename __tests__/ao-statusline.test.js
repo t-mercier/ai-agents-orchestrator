@@ -54,3 +54,27 @@ test('no argument prints nothing', () => {
   expect(r.stdout).toBe('')
   expect(r.status).toBe(0)
 })
+
+// Usage-based plans: Claude Code stopped sending rate_limits, and the wrapper kept the last
+// 5h/7d figures for ever, so the bars froze at numbers that no longer meant anything.
+describe('usage windows in the cache', () => {
+  const cache = path.join(home, '.claude', 'statusline-cache.json')
+  const feed = (obj) => spawnSync('bash', [SCRIPT], { input: JSON.stringify(obj), encoding: 'utf8', env: { ...process.env, HOME: home } })
+  const global = () => JSON.parse(fs.readFileSync(cache, 'utf8')).global
+  const now = Date.now()
+
+  test('a window that has reset is dropped when no new figure arrives', () => {
+    fs.writeFileSync(cache, JSON.stringify({ global: { fiveHourPct: 12, fiveHourResetsAt: now - 60_000, sevenDayPct: 34, sevenDayResetsAt: now + 3_600_000 } }))
+    feed({ session_id: 's1' })
+    const g = global()
+    expect(g.fiveHourPct).toBeUndefined()
+    expect(g.fiveHourResetsAt).toBeUndefined()
+    // The 7-day window has not reset yet, so its last figure still holds.
+    expect(g.sevenDayPct).toBe(34)
+  })
+
+  test('a fresh figure replaces the old one', () => {
+    feed({ session_id: 's1', rate_limits: { five_hour: { used_percentage: 40, resets_at: Math.floor(now / 1000) + 3600 } } })
+    expect(global().fiveHourPct).toBe(40)
+  })
+})
