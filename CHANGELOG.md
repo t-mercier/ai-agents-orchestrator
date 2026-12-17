@@ -10,7 +10,7 @@ and this project aims to follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-## [0.29.1] - 2026-12-16
+## [0.29.2] - 2026-12-17
 ### Changed
 - **The macOS app is signed with an Apple Developer ID and notarized.** Once installed
   from this version on, macOS opens it with no "unidentified developer" warning. The

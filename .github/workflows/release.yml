@@ -143,14 +143,15 @@ jobs:
           args: ${{ matrix.args }} --config src-tauri/tauri.updater.conf.json
 
       - name: Check the macOS app has a stable identity
-        # An ad-hoc signature has no certificate leaf in its designated requirement. A release
-        # that falls back to it would quietly bring the permission prompts back.
+        # An ad-hoc signature has no certificate in its designated requirement. A release that
+        # falls back to it would quietly bring the permission prompts back. A Developer ID
+        # signature names Apple's anchor and the team; a self-signed one names its leaf.
         if: matrix.platform == 'macos-15'
         run: |
           APP=$(ls -d src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app)
           REQ=$(codesign -d -r- "$APP" 2>&1)
           echo "$REQ"
-          echo "$REQ" | grep -q 'identifier "com.aiagentsorchestrator.app" and certificate leaf'
+          echo "$REQ" | grep -Eq 'identifier "com.aiagentsorchestrator.app" and (anchor apple generic .*certificate leaf\[subject\.OU\] = "3S878X8SL2"|certificate leaf)'
           # Once notarization is on, a release that macOS would still warn about fails here.
           if [ -n "${APPLE_API_KEY_PATH:-}" ]; then
             xcrun stapler validate "$APP"
