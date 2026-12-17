@@ -147,7 +147,8 @@ def invitee_prompt(question, paths, repo_dir, conversation=None):
         f"- Earlier consultations of other models: {paths['thread']}\n"
         f"- The code: {repo_dir}\n\n"
         "Answer the question below as a second opinion: be specific, name files and lines, and say "
-        "what you are unsure of.\n\n"
+        "what you are unsure of. Read the conversation file named above. Do not open an older "
+        "part beside it unless the question is about something that file does not contain.\n\n"
         f"Question:\n{question}\n"
     )
 
@@ -169,8 +170,32 @@ def thread_entry(job, question, answer):
 
 # ── The lead's conversation, exported for the invitees ──────────────────────────────────
 
-TEXT_CAP = 8000        # one message, at most, in the export
+# Hard ceiling on one message before the newer/older clip in write_export. The clip is
+# what the invitee actually receives; this only stops a single blob dominating the file.
+TEXT_CAP = 8000
 TOOL_CAP = 200         # a tool use's input
+# Defaults match src-tauri/src/config.rs `context_of`. Env wins, then config.json, then these.
+_BUDGET_DEFAULTS = {
+    "advisorExportBytes": 96_000,
+    "advisorPartBytes": 32_000,
+    "advisorTextCap": 1_200,
+    "advisorRecentCap": 4_000,
+    "advisorRecentMessages": 6,
+}
+_BUDGET_CLAMP = {
+    "advisorExportBytes": (8_000, 400_000),
+    "advisorPartBytes": (4_000, 100_000),
+    "advisorTextCap": (200, 8_000),
+    "advisorRecentCap": (400, 8_000),
+    "advisorRecentMessages": (1, 40),
+}
+_BUDGET_ENV = {
+    "advisorExportBytes": "AO_ASK_EXPORT_TOTAL",
+    "advisorPartBytes": "AO_ASK_EXPORT_PART",
+    "advisorTextCap": "AO_ASK_TEXT_CAP",
+    "advisorRecentCap": "AO_ASK_RECENT_CAP",
+    "advisorRecentMessages": "AO_ASK_RECENT",
+}
 # What Codex puts in a user turn that the person never typed.
 CODEX_INJECTED = ("# AGENTS.md", "<environment_context>", "<user_instructions>")
 
@@ -302,9 +327,107 @@ def lead_identity(env, notes_text, chain=None):
     return (_frontmatter_value(notes_text, "agent") or "claude"), _frontmatter_value(notes_text, "session_id")
 
 
-def write_export(entries, ao_dir, part_bytes=100_000, total_bytes=400_000):
+def context_budget():
+    """Byte caps for an invitee's conversation export. Env, then `context` in config.json
+    (`AO_CONFIG` overrides that path), then the defaults. Clamped so a typo cannot ask an
+    invitee to read the old 400 KB dump, or a one-line stub."""
+    cfg = {}
+    path = os.environ.get("AO_CONFIG") or os.path.expanduser("~/.config/ai-agents-orchestrator/config.json")
+    try:
+        with open(path, encoding="utf-8") as f:
+            raw = json.load(f)
+        block = raw.get("context") if isinstance(raw, dict) else None
+        if isinstance(block, dict):
+            cfg = block
+    except (OSError, ValueError):
+        cfg = {}
+    out = {}
+    for key, default in _BUDGET_DEFAULTS.items():
+        env = os.environ.get(_BUDGET_ENV[key])
+        if env not in (None, ""):
+            try:
+                n = int(str(env).strip())
+            except (TypeError, ValueError):
+                n = default
+        else:
+            raw = cfg.get(key, default)
+            # Match Rust `as_u64`: a JSON integer only. Strings, floats and booleans
+            # fall back to the default (env values are still parsed as integers).
+            n = raw if isinstance(raw, int) and not isinstance(raw, bool) else default
+        lo, hi = _BUDGET_CLAMP[key]
+        out[key] = max(lo, min(hi, n))
+    if out["advisorPartBytes"] > out["advisorExportBytes"]:
+        out["advisorPartBytes"] = out["advisorExportBytes"]
+    if out["advisorTextCap"] > out["advisorRecentCap"]:
+        out["advisorTextCap"] = out["advisorRecentCap"]
+    return out
+
+
+def usage_bill(paths, prompt):
+    """What this consultation put in front of the model, estimated at ~4 bytes per token.
+    `export_bytes` is the ceiling (every part). `first_file_bytes` is the file the prompt
+    tells the model to read; older parts are opened only on demand."""
+    files = [p for p in paths if os.path.isfile(p)]
+    export_bytes = sum(os.path.getsize(p) for p in files)
+    prompt_bytes = len((prompt or "").encode("utf-8"))
+    first = os.path.getsize(files[0]) if files else 0
+    return {
+        "export_bytes": export_bytes,
+        "export_files": len(files),
+        "first_file_bytes": first,
+        "prompt_bytes": prompt_bytes,
+        "tokens_est": (export_bytes + prompt_bytes) // 4,
+        "tokens_est_likely": (first + prompt_bytes) // 4,
+    }
+
+
+def _speech(entry):
+    """A person or agent message. Tool lines (`→ …`) are already short and do not count
+    toward the recent window: a run of tool calls would otherwise push the latest
+    instruction into the short cap."""
+    return entry.startswith("**You:**") or entry.startswith("**Agent:**")
+
+
+def _clip_text(entry, cap, keep_tail):
+    if len(entry) <= cap:
+        return entry
+    # Agent messages put the conclusion at the end; keep the head (who spoke) and the tail.
+    if keep_tail:
+        ell = " … "
+        budget = cap - len(ell)
+        if budget >= 8:
+            head = budget // 2
+            return entry[:head].rstrip() + ell + entry[-(budget - head):].lstrip()
+    return entry[:cap].rstrip() + " …"
+
+
+def clip_entries(entries, recent=6, recent_cap=4000, older_cap=1200):
+    """Newest `recent` speech messages keep `recent_cap` characters; older speech and every
+    tool line keep `older_cap`. The newest `**You:**` line always gets `recent_cap`, even
+    when later tool calls outnumber the window. Entries are oldest-first."""
+    speech = [i for i, e in enumerate(entries) if _speech(e)]
+    full = set(speech[-recent:])
+    you = [i for i, e in enumerate(entries) if e.startswith("**You:**")]
+    if you:
+        full.add(you[-1])
+    out = []
+    for i, e in enumerate(entries):
+        cap = recent_cap if i in full else older_cap
+        out.append(_clip_text(e, cap, e.startswith("**Agent:**")))
+    return out
+
+
+def write_export(entries, ao_dir, part_bytes=None, total_bytes=None):
     """The conversation, newest first, in files of at most `part_bytes` (an invitee's file
-    tool reads a bounded amount at once), `total_bytes` in all. Returns the paths written."""
+    tool reads a bounded amount at once), `total_bytes` in all. Returns the paths written.
+    Defaults come from context_budget (96 KB total, 32 KB per file) so a consultation does
+    not hand the model the whole transcript."""
+    budget = context_budget()
+    if part_bytes is None:
+        part_bytes = budget["advisorPartBytes"]
+    if total_bytes is None:
+        total_bytes = budget["advisorExportBytes"]
+    entries = clip_entries(entries, budget["advisorRecentMessages"], budget["advisorRecentCap"], budget["advisorTextCap"])
     os.makedirs(ao_dir, exist_ok=True)
     for old in os.listdir(ao_dir):
         if re.match(r"^conversation(-\d+)?\.md$", old):
@@ -360,7 +483,8 @@ def guide_text(invitees, notes_path, lead_agent):
         "Consult one when a second opinion helps (a review, an alternative, a doubt), or when the person asks:\n"
         f"  {me} ask {s} <id> -- \"<question>\"\n"
         f"  {me} ask {s} <id> -        (reads the question from stdin, for a long one)\n"
-        "It reads this session's whole conversation, its folder and the code, and never writes.\n"
+        "It reads the recent conversation (newest first; older turns past a size cap are left out), "
+        "the session folder and the code, and never writes.\n"
         "Put in the question what you want judged: the goal, the files, the diff or the decision.\n\n"
         "An answer that takes longer than a minute keeps running; the command then says so. Follow it with:\n"
         f"  {me} wait {s} <job id>\n"
@@ -554,6 +678,10 @@ def _run_job(job_dir):
     prompt = invitee_prompt(question, paths, job["cwd"], conversation=exported[0])
     with open(os.path.join(job_dir, "prompt.txt"), "w", encoding="utf-8") as f:
         f.write(prompt)
+    try:
+        _write_json(os.path.join(job_dir, "tokens.json"), usage_bill(exported, prompt))
+    except OSError:
+        pass
     argv = argv_for(inv, prompt, paths["folder"], last, repo_dir=job["cwd"] if os.path.isdir(job["cwd"]) else None)
     if not os.environ.get("AO_ASK_NO_LOGIN"):
         argv = shell_argv(argv, user_shell())
@@ -906,7 +1034,8 @@ def main(argv):
         added = [i for i in new if i["id"] not in {j["id"] for j in invitees}]
         who = ", ".join(i["label"] for i in added) or "no one new (already invited)"
         providers = ", ".join(sorted({PROVIDER[i["cli"]] for i in added})) or "their providers"
-        print(f"Invited: {who}. They read this session's whole conversation, its folder and the code; "
+        print(f"Invited: {who}. They read the recent part of this session's conversation "
+              f"(older turns past a size cap are left out), its folder and the code; "
               f"what they read is sent to {providers}. Tell the person so, in one line.\n")
         lead = lead_identity(dict(os.environ), notes_text)
         print(guide_text(new, paths["notes"], lead[0]), end="")

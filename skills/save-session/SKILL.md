@@ -1,13 +1,10 @@
 ---
 name: save-session
 description: >-
-  Checkpoint the active session WITHOUT closing it: resolve its registered notes.md,
-  summarise what this session did so far (Decisions, Files touched, Open questions,
-  Next steps), update those sections, and append an "(in progress)" Session history
-  entry. The session stays open. Useful mid-session, or right before context compaction.
-  Trigger on "/save-session", "save session", "save session notes", "checkpoint",
-  "sauvegarde la session" — and whenever context is running out: running out is a
-  reason to checkpoint, never a reason to close.
+  Checkpoint the active session WITHOUT closing it: update Decisions, Files touched, Open
+  questions and Next steps, and append an "(in progress)" history line. Trigger on
+  "/save-session", "save session", "save session notes", "checkpoint",
+  "sauvegarde la session", and when context is running out — checkpoint, never close.
 allowed-tools: Bash Read Edit Write
 argument-hint: ""
 ---

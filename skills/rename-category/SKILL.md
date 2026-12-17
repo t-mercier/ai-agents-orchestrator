@@ -1,12 +1,10 @@
 ---
 name: rename-category
 description: >-
-  Safely rename a session category EVERYWHERE — moves its folder, re-tags every
-  notes.md frontmatter, updates active-sessions.json, and renames it in the shared
-  config. The dashboard app is read-only and only changes the config (which orphans
-  old sessions); this skill is the writer that actually migrates references.
-  Trigger on "/rename-category <OLD> <NEW>", "rename category <X> to <Y>",
-  "renomme la catégorie <X> en <Y>".
+  Rename a session category everywhere: move its folder, retag notes.md, update
+  active-sessions.json and the shared config. The dashboard only edits config; this skill
+  migrates the files. Trigger on "/rename-category <OLD> <NEW>",
+  "rename category <X> to <Y>", "renomme la catégorie <X> en <Y>".
 allowed-tools: Bash Read
 argument-hint: "<OLD-NAME> <NEW-NAME>"
 ---

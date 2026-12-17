@@ -133,7 +133,8 @@ class Texts(unittest.TestCase):
         self.assertNotIn("escalated", A.guide_text(A.read_invitees(NOTES), "/n/notes.md", "claude"))
     def test_prompt_says_read_only_and_where_to_read(self):
         p = A.invitee_prompt("Is this right?", A.session_paths("/n/notes.md"), "/w/repo")
-        for s in ["must not change", "/n/.ao/conversation.md", "/n/other-models.md", "/w/repo", "Is this right?"]:
+        for s in ["must not change", "/n/.ao/conversation.md", "/n/other-models.md", "/w/repo", "Is this right?",
+                  "Do not open an older part"]:
             self.assertIn(s, p)
 
 FIX = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "scripts", "test-fixtures", "ask")
@@ -164,17 +165,90 @@ class Export(unittest.TestCase):
     def test_export_is_newest_first_split_and_capped(self):
         import tempfile
         d = tempfile.mkdtemp()
-        entries = [f"**You:** message {i:03d} " + "x" * 2000 for i in range(400)]
-        paths = A.write_export(entries, d)
-        sizes = [os.path.getsize(p) for p in paths]
-        self.assertTrue(all(s <= 100_000 for s in sizes), sizes)
-        self.assertLessEqual(sum(sizes), 400_000)
-        first = open(paths[0]).read()
-        self.assertTrue(first.startswith("# Conversation — newest first."))
-        self.assertIn("of 400 messages included", first.splitlines()[0])
-        self.assertLess(first.index("message 399"), first.index("message 398"))
-        self.assertEqual(os.path.basename(paths[0]), "conversation.md")
-        self.assertEqual(os.path.basename(paths[1]), "conversation-2.md")
+        # Isolate from a developer's config.json. These are the shipped defaults.
+        keys = {
+            "AO_ASK_EXPORT_TOTAL": "96000", "AO_ASK_EXPORT_PART": "32000",
+            "AO_ASK_TEXT_CAP": "1200", "AO_ASK_RECENT_CAP": "4000", "AO_ASK_RECENT": "6",
+            "AO_CONFIG": "/nonexistent/ao-config.json",
+        }
+        old = {k: os.environ.get(k) for k in keys}
+        os.environ.update(keys)
+        try:
+            entries = [f"**You:** message {i:03d} " + "x" * 2000 for i in range(400)]
+            paths = A.write_export(entries, d)
+            sizes = [os.path.getsize(p) for p in paths]
+            self.assertTrue(all(s <= 32_000 for s in sizes), sizes)
+            self.assertLessEqual(sum(sizes), 96_000)
+            self.assertGreater(sum(sizes), 32_000, "the export should still split across files")
+            first = open(paths[0]).read()
+            self.assertTrue(first.startswith("# Conversation — newest first."))
+            self.assertIn("of 400 messages included", first.splitlines()[0])
+            self.assertLess(first.index("message 399"), first.index("message 398"))
+            # The newest lines are under the recent cap, so they are not clipped.
+            self.assertIn("x" * 2000, first)
+            self.assertEqual(os.path.basename(paths[0]), "conversation.md")
+            self.assertEqual(os.path.basename(paths[1]), "conversation-2.md")
+            bill = A.usage_bill(paths, "question")
+            self.assertEqual(bill["export_bytes"], sum(sizes))
+            self.assertLessEqual(bill["tokens_est_likely"], bill["tokens_est"])
+        finally:
+            for k, v in old.items():
+                if v is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = v
+
+    def test_older_messages_are_clipped_harder_than_recent_ones(self):
+        older = "**You:** " + "y" * 3000
+        newest_you = "**You:** " + "q" * 40
+        agent = "**Agent:** " + "z" * 3000
+        clipped = A.clip_entries([older, newest_you, agent], recent=1, recent_cap=4000, older_cap=12)
+        self.assertLess(len(clipped[0]), 20, clipped[0])
+        self.assertIn("q" * 40, clipped[1])
+        self.assertIn("z" * 3000, clipped[2])
+
+    def test_trailing_tool_calls_do_not_shrink_the_latest_user_message(self):
+        you = "**You:** " + "Q" * 2000
+        agents = ["**Agent:** note %d " % i + "x" * 40 for i in range(6)]
+        tools = ["→ Bash: %d" % i for i in range(6)]
+        clipped = A.clip_entries([you, *agents, *tools], recent=6, recent_cap=4000, older_cap=30)
+        self.assertIn("Q" * 2000, clipped[0], "the latest You stays whole behind a run of tool calls")
+        agent = "**Agent:** " + "a" * 80 + "CONCLUSION"
+        tail = A.clip_entries([agent], recent=1, recent_cap=40, older_cap=10)[0]
+        self.assertTrue(tail.startswith("**Agent:**"), tail)
+        self.assertIn("CONCLUSION", tail)
+
+    def test_budget_defaults_and_config_and_env(self):
+        import tempfile
+        keys = list(A._BUDGET_ENV.values()) + ["AO_CONFIG"]
+        old = {k: os.environ.get(k) for k in keys}
+        for k in keys:
+            os.environ.pop(k, None)
+        try:
+            os.environ["AO_CONFIG"] = "/nonexistent/ao-config.json"
+            self.assertEqual(A.context_budget()["advisorExportBytes"], 96_000)
+            d = tempfile.mkdtemp()
+            cfg = os.path.join(d, "config.json")
+            with open(cfg, "w") as f:
+                f.write('{"context": {"advisorExportBytes": 20000, "advisorPartBytes": 999999, "advisorTextCap": "nope"}}')
+            os.environ["AO_CONFIG"] = cfg
+            b = A.context_budget()
+            self.assertEqual(b["advisorExportBytes"], 20_000)
+            self.assertEqual(b["advisorPartBytes"], 20_000, "a part larger than the total is pulled down")
+            self.assertEqual(b["advisorTextCap"], 1_200, "a non-number falls back to the default")
+            with open(cfg, "w") as f:
+                f.write('{"context": {"advisorExportBytes": "20000", "advisorPartBytes": true}}')
+            b = A.context_budget()
+            self.assertEqual(b["advisorExportBytes"], 96_000, "a JSON string is not an integer, same as Rust")
+            self.assertEqual(b["advisorPartBytes"], 32_000, "a JSON bool is not an integer")
+            os.environ["AO_ASK_EXPORT_TOTAL"] = "5000000"
+            self.assertEqual(A.context_budget()["advisorExportBytes"], 400_000, "the clamp holds")
+        finally:
+            for k, v in old.items():
+                if v is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = v
 
     def test_an_empty_conversation_says_so(self):
         import tempfile

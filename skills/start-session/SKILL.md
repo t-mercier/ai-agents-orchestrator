@@ -1,13 +1,10 @@
 ---
 name: start-session
 description: >-
-  Open a new session: creates a notes folder + notes.md under the category's
-  configured folder, registers it in ~/.claude/active-sessions.json, renames the
-  session, and — only when that folder is inside a git repo — fetches and rebases
-  the branch onto origin. No checkout and no worktree is ever created. Categories
-  & note locations come from your config. Aborts if the folder already exists
-  (use /restart-session instead).
-  Trigger on "/start-session", "start a session", "/start-session FEAT PROJ-123 short-name".
+  Open a new session: create its notes folder and notes.md, register it, and rename the
+  session. Inside a git repo, fetch and rebase onto origin; never creates a worktree.
+  Aborts if the folder exists (use /restart-session). Trigger on "/start-session",
+  "start a session", "/start-session FEAT PROJ-123 short-name".
 allowed-tools: Bash Read Write AskUserQuestion
 argument-hint: "<CATEGORY> <TICKET-OR-NAME> [name]"
 ---

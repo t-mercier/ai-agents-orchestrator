@@ -1,20 +1,19 @@
 ---
 name: ask-other-models
 description: >-
-  Consult other AI models about the work in this session — GPT (through Codex), GitHub
-  Copilot, or another Claude model — read-only, as a second opinion. Trigger when the person
-  asks for another model's view in any words: "start a multi-model investigation with GPT",
-  "ask GPT what it thinks", "get a second opinion from Copilot", "demande à GPT", "enquête
-  multimodèle avec GPT", "what would Opus say", or "/ask-other-models <model> [question]".
-  Also when the session's notes have an "Other models" section and a second opinion helps.
+  Consult GPT (Codex), GitHub Copilot, or another Claude model, read-only, as a second
+  opinion. Trigger on "/ask-other-models <model> [question]", "ask GPT", "second opinion",
+  "demande à GPT", "enquête multimodèle", "what would Opus say", or when notes have an
+  Other models section and a second opinion helps.
 allowed-tools: Bash Read
 argument-hint: "<gpt|copilot|claude|opus…>[:model] [question]"
 ---
 
 # /ask-other-models — a second opinion from other models
 
-Other models read this session (its whole conversation, its folder and the code) and advise
-you. They never write. You stay the one who decides, with the person.
+Other models read the recent part of this session (newest first; older turns past a size
+cap are left out), its folder and the code, and advise you. They never write. You stay the
+one who decides, with the person.
 
 ## Step 1 — Invite the model named
 
@@ -30,9 +29,10 @@ It finds this session's notes by itself; if it says it cannot, pass `--session <
 (the path is in this session's `notes.md` frontmatter context, or ask the person).
 Inviting one already invited changes nothing. The command prints how to consult them.
 
-**Tell the person, in one line:** the invited model reads this session's whole conversation,
-its folder and the code, and what it reads is sent to its provider (OpenAI for GPT, GitHub for
-Copilot, Anthropic for Claude). They asked for it, so do not ask again — just say it.
+**Tell the person, in one line:** the invited model reads the recent part of this session's
+conversation (older turns past a size cap are left out), its folder and the code, and what
+it reads is sent to its provider (OpenAI for GPT, GitHub for Copilot, Anthropic for Claude).
+They asked for it, so do not ask again — just say it.
 
 ## Step 2 — Ask
 

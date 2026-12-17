@@ -1056,4 +1056,22 @@ mod tests {
             assert!(text.contains("👤"), "{s} does not teach the 👤 marker");
         }
     }
+
+    // Skill descriptions are loaded into every Claude Code turn. The bodies are not.
+    // Measured 4519 bytes after the trim (was 7844). Headroom for one new skill.
+    #[test]
+    fn bundled_skill_descriptions_stay_under_the_always_loaded_budget() {
+        let mut total = 0usize;
+        let mut n = 0usize;
+        for name in skill_names() {
+            let f = SKILLS.get_file(format!("{name}/SKILL.md")).unwrap_or_else(|| panic!("{name} has no SKILL.md"));
+            let text = f.contents_utf8().unwrap_or("");
+            let bytes = crate::ctxbudget::description_bytes(text);
+            assert!(bytes <= 700, "{name} description is {bytes} bytes; move the procedure into the body");
+            total += bytes;
+            n += 1;
+        }
+        assert!(n >= 15, "expected the session skills, found {n}");
+        assert!(total <= 5_200, "always-loaded skill descriptions are {total} bytes");
+    }
 }

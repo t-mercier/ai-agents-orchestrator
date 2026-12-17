@@ -134,6 +134,52 @@ pub(crate) fn assistant_enabled(cfg: &Value) -> bool {
     cfg.get("assistant").and_then(|a| a.get("enabled")).and_then(Value::as_bool).unwrap_or(true)
 }
 
+/// One numeric token-budget knob. Absent or non-numeric values use `default`; anything
+/// outside `[min, max]` is clamped. `skills/lib/ao_ask.py` `context_budget` uses the same
+/// defaults and clamps for the keys it reads.
+pub(crate) fn context_limit(cfg: &Value, key: &str, default: u64, min: u64, max: u64) -> usize {
+    cfg.get("context")
+        .and_then(|c| c.get(key))
+        .and_then(Value::as_u64)
+        .unwrap_or(default)
+        .clamp(min, max) as usize
+}
+
+fn context_model(user: &Value) -> String {
+    let m = user
+        .get("context")
+        .and_then(|c| c.get("brutusModel"))
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .trim();
+    if crate::advisors::valid_model(m) { m.to_string() } else { String::new() }
+}
+
+/// The token-budget block, always present so a Settings save can round-trip it (core.js
+/// copies `context` through; no tab edits it). Empty `brutusModel` means Brutus uses the
+/// same model as a Claude session.
+fn context_of(user: &Value) -> Value {
+    let total = context_limit(user, "advisorExportBytes", 96_000, 8_000, 400_000);
+    let mut part = context_limit(user, "advisorPartBytes", 32_000, 4_000, 100_000);
+    if part > total {
+        part = total;
+    }
+    let recent_cap = context_limit(user, "advisorRecentCap", 4_000, 400, 8_000);
+    let mut older_cap = context_limit(user, "advisorTextCap", 1_200, 200, 8_000);
+    if older_cap > recent_cap {
+        older_cap = recent_cap;
+    }
+    json!({
+        "advisorExportBytes": total,
+        "advisorPartBytes": part,
+        "advisorTextCap": older_cap,
+        "advisorRecentCap": recent_cap,
+        "advisorRecentMessages": context_limit(user, "advisorRecentMessages", 6, 1, 40),
+        "brutusMemoryMaxBytes": context_limit(user, "brutusMemoryMaxBytes", 4_096, 512, 65_536),
+        "brutusModel": context_model(user),
+    })
+}
+
 /// The pinned skills per scope, strings only, blanks dropped. Carried through derive
 /// because derive's output is the only config the app reads: a key it leaves out is a
 /// key the app writes and then never sees again.
@@ -282,6 +328,8 @@ fn derive(user: &Value) -> Value {
         "terminalApp": terminal_app,
         // Brutus: always present and already normalised, so no reader has to guess.
         "assistant": assistant_of(user),
+        // Token budget. Always present; see context_of.
+        "context": context_of(user),
         // The Dock icon badge (dock.rs): always present, a plain boolean.
         "dockStatus": dock_status_of(user),
         "pinnedSkills": pinned_skills_of(user),
@@ -324,6 +372,12 @@ fn validate(c: &Value) -> Result<(), String> {
     for key in ["codexModel", "copilotModel"] {
         let m = c.get(key).and_then(Value::as_str).unwrap_or("").trim();
         // A leading dash would be read by the CLI as another of its options.
+        if !m.is_empty() && !crate::advisors::valid_model(m) {
+            return Err(format!("not a model name: {m}"));
+        }
+    }
+    if let Some(m) = c.get("context").and_then(|c| c.get("brutusModel")).and_then(Value::as_str) {
+        let m = m.trim();
         if !m.is_empty() && !crate::advisors::valid_model(m) {
             return Err(format!("not a model name: {m}"));
         }
@@ -812,6 +866,29 @@ mod tests {
     #[test]
     fn default_config_ships_skill_proposals_on() {
         assert_eq!(default_config()["skillProposals"], true);
+    }
+
+    #[test]
+    fn context_budget_defaults_clamp_and_a_bad_brutus_model_is_refused() {
+        let d = derive(&default_config());
+        assert_eq!(d["context"]["advisorExportBytes"], 96_000);
+        assert_eq!(d["context"]["advisorPartBytes"], 32_000);
+        assert_eq!(d["context"]["brutusMemoryMaxBytes"], 4_096);
+        assert_eq!(d["context"]["brutusModel"], "");
+        let mut c = default_config();
+        c["context"] = json!({
+            "advisorExportBytes": 10,
+            "advisorPartBytes": 500_000,
+            "advisorTextCap": "nope",
+            "brutusModel": "claude-haiku-4-5",
+        });
+        let d = derive(&c);
+        assert_eq!(d["context"]["advisorExportBytes"], 8_000, "below the floor");
+        assert_eq!(d["context"]["advisorPartBytes"], 8_000, "a part bigger than the total is pulled down");
+        assert_eq!(d["context"]["advisorTextCap"], 1_200, "a non-number is the default");
+        assert_eq!(d["context"]["brutusModel"], "claude-haiku-4-5");
+        c["context"]["brutusModel"] = json!("-haiku");
+        assert!(validate(&c).is_err(), "a model that reads as a CLI flag is refused");
     }
 
 

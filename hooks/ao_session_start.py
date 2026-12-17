@@ -33,13 +33,12 @@ HEADING = "## Session history"
 PRECOMPACT_MARK = "auto-checkpoint before compaction"
 STAMP = re.compile(r"^\s*-\s+(\d{4}-\d{2}-\d{2} \d{2}:\d{2})\b")
 
-LEARN = ("Run /learn the moment something durable emerges — a preference or correction just "
-         "stated, a stable fact about the environment or its conventions, a gotcha with its "
-         "workaround — and do not wait for the close. A reusable procedure is a skill "
-         "(/skill-propose), not a note.")
+LEARN = ("Run /learn when a durable preference, correction, environment fact, or gotcha "
+         "appears — keep the failure, not just the fix — and do not wait for the close. "
+         "A reusable procedure is /skill-propose, not a note.")
 SAVE = ("/save-session checkpoints notes.md. A Stop hook advises it at {}% context, requires "
         "it at {}%, and advises it after 30 minutes without a checkpoint; when it does, run "
-        "it — it is the checkpoint, not a suggestion.").format(CONTEXT_TIERS[0], BLOCKING_TIER)
+        "it.").format(CONTEXT_TIERS[0], BLOCKING_TIER)
 
 
 def notes_path_for(session_id, registry):

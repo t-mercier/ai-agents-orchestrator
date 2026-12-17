@@ -1,11 +1,10 @@
 ---
 name: route
 description: >-
-  Use BEFORE investigating a bug, a ticket or an unfamiliar area — surfaces what past
-  sessions already established so you do not re-derive it from the code. Builds a Context
-  Brief from this space's knowledge notes, your past session notes, and (if a tracker is
-  reachable) its tickets. Read-only. Trigger on "/route", "context brief", "have we worked
-  on this before?", or proactively at the start of any debugging or implementation task.
+  Use BEFORE a bug, a ticket, an unfamiliar area, or starting implementation work.
+  Read-only Context Brief from this space's knowledge notes, past session notes, and the
+  tracker when reachable, so you do not re-derive what past sessions already established.
+  Trigger on "/route", "context brief", "have we worked on this before?".
 allowed-tools: Bash Read
 argument-hint: "<ticket | topic | error string>"
 ---

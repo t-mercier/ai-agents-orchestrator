@@ -1,12 +1,10 @@
 ---
 name: restart-session
 description: >-
-  Two modes. (1) No arg — wraps the current session via /close-session logic, verifies
-  notes.md was saved (persistence gate), then prints fresh-start options. (2) With
-  <session-slug> — loads an existing notes.md into the CURRENT fresh session,
-  checks out the branch from its frontmatter, registers this session in
-  active-sessions.json, and suggests a /rename. Trigger on "/restart-session",
-  "/restart-session <slug>", "resume <slug>", "reprendre la session".
+  No arg: wrap the current session (persistence gate) and print fresh-start options. With
+  <session-slug>: load that notes.md into this session, check out its branch, and register
+  it. Trigger on "/restart-session", "/restart-session <slug>", "resume <slug>",
+  "reprendre la session".
 allowed-tools: Bash Read Write Edit AskUserQuestion
 argument-hint: "[session-slug]"
 ---

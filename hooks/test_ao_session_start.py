@@ -22,6 +22,8 @@ class TestContext(unittest.TestCase):
         self.assertIn("/learn", out)
         self.assertIn("/save-session", out)
         self.assertNotIn("just compacted", out)
+        # This text is replayed on every later turn. Keep it a short nudge, not a second skill body.
+        self.assertLess(len(out), 650, len(out))
 
     def test_after_compaction_with_stale_notes_asks_for_the_save_first(self):
         out = S.context_for("/n.md", "compact", NOW - 40 * 60, NOW)
