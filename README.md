@@ -78,7 +78,7 @@ Four things you shouldn't have to do twice — each one something you already wo
 - **Lifecycle tabs** — Running · Closed · Archived, with live **search** and a **⚲ Filter** popover (category checkboxes, one control across every view).
 - **Spaces** — group categories under multiple named spaces (e.g. *Work*, *Perso*, a client). The **List** organises into collapsible **space sections** → category groups; the **Board** gets its own space filter next to its search. Pinned and ⚡ waiting cards float above every space section — they're your shortlist, so they stay at the top of the column. A single space configured ⇒ no space chrome at all.
 - **Backup** — export / import all your settings to a file (handy before a reinstall).
-- **Updates from inside the app** — when a new version is out, a notice offers to install it and restart. The `xattr` step is needed only for the very first install.
+- **Updates from inside the app** — when a new version is out, a notice offers to install it and restart.
 - **Codex and Copilot too** *(preview)* — start a **Codex** or **GitHub Copilot** session from **＋New**, next to your Claude Code ones. It runs in the built-in terminal, keeps its memory in the same `notes.md`, and its card shows when it is busy, idle or waiting on you. The session skills (`/save-session`, `/learn`, `/route`…) run in Claude Code only for now, and Copilot needs version 1.0 or later.
 - **A second opinion from other models** — on a running session, **Invite models…** lets GPT (through Codex), Copilot or another Claude model read the session — its conversation, notes and code — and advise its agent, who consults them when a review or another view helps, or when you ask. They never write. Each answer shows in the session's terminal and in its **Other models** thread.
 
@@ -160,27 +160,20 @@ writes to `~/.claude`, so it has nothing to show without it. On first launch the
 session skills into `~/.claude/skills/` and keeps them current from then on; see
 [Session skills](#session-skills).
 
-**macOS, in one command** — fetches the latest `.dmg`, installs it, and clears the quarantine
-flag in one go:
+**macOS, in one command** — fetches the latest `.dmg` and installs it:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/t-mercier/ai-agents-orchestrator/master/scripts/install-macos.sh | bash
 ```
 
 Each step says what it does — [read it first](scripts/install-macos.sh) if
-piping a script into a shell makes you uneasy. That is a reasonable instinct, and the two-step
-version below does the same thing.
+piping a script into a shell makes you uneasy. That is a reasonable instinct: downloading the
+`.dmg` from [Releases](https://github.com/t-mercier/ai-agents-orchestrator/releases/latest) and
+moving the app to `/Applications` does the same thing.
 
 > [!NOTE]
-> **Why the quarantine step exists.** The builds are not signed with an Apple Developer ID, so
-> Gatekeeper refuses them, reporting the app as "damaged" or saying Apple "could not verify" it
-> is free of malware. It is neither — it is unsigned. By hand: move the app to `/Applications`, then clear the flag once (right-click →
-> **Open** no longer does this on recent macOS):
-> ```bash
-> xattr -cr "/Applications/AI Agents Orchestrator.app"
-> ```
-> Signed and notarized releases come once it is out of alpha, and the installer script becomes
-> unnecessary then.
+> Releases are signed with an Apple Developer ID and notarized, so macOS opens them without a
+> warning.
 
 ### Build from source
 
@@ -212,10 +205,6 @@ the category folders — there is no install step to run.
 ```bash
 cargo tauri build      # macOS: .app/.dmg · Linux: .deb/.AppImage — in src-tauri/target/release/bundle/
 ```
-
-> [!NOTE]
-> **macOS:** a bundle you build yourself is unsigned too — clear the quarantine flag the same way as a
-> downloaded build (see [Download a build](#download-a-build)).
 
 > [!NOTE]
 > **Linux:** runs on X11 and Wayland (verified on GNOME/Wayland). One feature is macOS-only: *revealing* an existing external terminal window (there's no portable way to focus a window by tty on X11/Wayland), so that button is hidden on Linux. Opening a new terminal and the in-app embedded terminal both work.
@@ -483,7 +472,7 @@ Under the hood each import runs `/import-session`, which writes the `notes.md` a
 - [ ] **The session skills inside Codex and Copilot**, and their waiting status on every approval
 - [ ] **Custom agents, not only skills** — when a task keeps coming back, your agent weighs whether it calls for a skill or a dedicated custom agent, and offers to write the one that fits
 - [ ] Standalone terminal tab — use the in-app terminal for ad-hoc commands, not just resuming a session
-- [ ] Signed + notarized `.dmg` releases
+- [x] Signed + notarized `.dmg` releases
 - [ ] Homebrew cask · auto-update
 - [ ] Richer knowledge-notes integration (auto-distil, backlink graph)
 
