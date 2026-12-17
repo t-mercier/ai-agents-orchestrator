@@ -21,21 +21,15 @@ permissions:
 jobs:
   draft:
     runs-on: ubuntu-22.04
-    outputs:
-      id: ${{ steps.create.outputs.id }}
     steps:
       - uses: actions/checkout@v4
       - name: Create the release as a draft, with the CHANGELOG section as its body
-        id: create
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           VER="${GITHUB_REF_NAME#v}"
           awk -v v="$VER" '/^## \[/{on = ($0 ~ ("\\[" v "\\]")); next} on' CHANGELOG.md > RELEASE_NOTES.md
           gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "$GITHUB_REF_NAME" --notes-file RELEASE_NOTES.md
-          ID=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq "map(select(.tag_name == \"$GITHUB_REF_NAME\" and .draft))[0].id")
-          test -n "$ID" && test "$ID" != null
-          echo "id=$ID" >> "$GITHUB_OUTPUT"
 
   release:
     needs: draft
@@ -120,6 +114,16 @@ jobs:
           printf '%s' "$APPLE_API_KEY_P8" > "$KEY"
           echo "APPLE_API_KEY_PATH=$KEY" >> "$GITHUB_ENV"
 
+      - name: Find the draft release of this tag
+        # Each job looks the draft up by its tag. Passing its id as a job output arrived empty
+        # in the jobs that needed it, so 0.29.1 and 0.29.2 built but uploaded nothing.
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          ID=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq "map(select(.tag_name == \"$GITHUB_REF_NAME\" and .draft))[0].id")
+          test -n "$ID" && test "$ID" != null
+          echo "RELEASE_ID=$ID" >> "$GITHUB_ENV"
+
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -135,9 +139,9 @@ jobs:
           APPLE_API_KEY: ${{ matrix.platform == 'macos-15' && secrets.APPLE_API_KEY || '' }}
           APPLE_API_ISSUER: ${{ matrix.platform == 'macos-15' && secrets.APPLE_API_ISSUER || '' }}
         with:
-          # The draft made by the first job. Both platforms upload into it; only the
+          # The draft made by the first job, found above. Both platforms upload into it; only the
           # publish job below makes it visible.
-          releaseId: ${{ needs.draft.outputs.id }}
+          releaseId: ${{ env.RELEASE_ID }}
           # Update archives and their signatures are built for releases only: a local
           # `cargo tauri build` has no signing key and would fail with them on.
           args: ${{ matrix.args }} --config src-tauri/tauri.updater.conf.json
@@ -165,7 +169,17 @@ jobs:
     needs: [draft, release]
     runs-on: ubuntu-22.04
     steps:
+      - name: Find the draft release of this tag
+        # Each job looks the draft up by its tag. Passing its id as a job output arrived empty
+        # in the jobs that needed it, so 0.29.1 and 0.29.2 built but uploaded nothing.
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          ID=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq "map(select(.tag_name == \"$GITHUB_REF_NAME\" and .draft))[0].id")
+          test -n "$ID" && test "$ID" != null
+          echo "RELEASE_ID=$ID" >> "$GITHUB_ENV"
+
       - name: Publish the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/${{ needs.draft.outputs.id }}" -F draft=false -F prerelease=false -f make_latest=true
+        run: gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" -F draft=false -F prerelease=false -f make_latest=true
