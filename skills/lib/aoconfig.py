@@ -36,7 +36,7 @@ import sys
 
 HOME = os.path.expanduser('~')
 CONFIG = os.path.join(HOME, '.config', 'ai-agents-orchestrator', 'config.json')
-DEFAULT_CATEGORIES = ['FEAT', 'BUG', 'REVIEW', 'CHORE', 'TEST', 'PERSO']
+DEFAULT_CATEGORIES = ['GENERAL']
 # Root names that map to the 'personal' scope (vault selection, v1 fallback).
 PERSONAL_ROOTS = ('perso', 'personal', 'personnel')
 

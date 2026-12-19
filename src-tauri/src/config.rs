@@ -44,12 +44,7 @@ pub fn expand(p: &str) -> String {
 
 fn default_categories() -> Value {
     json!([
-        {"name":"FEAT","color":"#7df0c0","root":"Work"},
-        {"name":"BUG","color":"#ff9eb1","root":"Work"},
-        {"name":"REVIEW","color":"#d9a86e","root":"Work"},
-        {"name":"CHORE","color":"#ffe17a","root":"Work"},
-        {"name":"TEST","color":"#cdd0d6","root":"Work"},
-        {"name":"PERSO","color":"#8fd9ff","root":"Perso"}
+        {"name":"GENERAL","color":"#7df0c0","root":"Sessions"}
     ])
 }
 
@@ -179,8 +174,7 @@ fn derive(user: &Value) -> Value {
     // Default fallback roots if none provided (for safety — the v2 schema requires roots).
     let roots = if roots.is_empty() {
         vec![
-            ("Work".to_string(), expand("~/work"), "".to_string()),
-            ("Perso".to_string(), expand("~"), "".to_string()),
+            ("Sessions".to_string(), expand("~/sessions"), "".to_string()),
         ]
     } else {
         roots
@@ -570,16 +564,10 @@ pub fn default_config() -> Value {
     json!({
         "version": 2,
         "roots": [
-            { "name": "Work",  "path": "~/work", "vaultPath": "" },
-            { "name": "Perso", "path": "~", "vaultPath": "" }
+            { "name": "Sessions", "path": "~/sessions", "vaultPath": "" }
         ],
         "categories": [
-            { "name": "FEAT",   "color": "#7df0c0", "root": "Work" },
-            { "name": "BUG",    "color": "#ff9eb1", "root": "Work" },
-            { "name": "REVIEW", "color": "#d9a86e", "root": "Work" },
-            { "name": "CHORE",  "color": "#ffe17a", "root": "Work" },
-            { "name": "TEST",   "color": "#cdd0d6", "root": "Work" },
-            { "name": "PERSO",  "color": "#8fd9ff", "root": "Perso" }
+            { "name": "GENERAL", "color": "#7df0c0", "root": "Sessions" }
         ],
         "knowledge": { "enabled": false },
         "skillProposals": true,
@@ -786,13 +774,13 @@ mod tests {
         assert!(validate(&default_config()).is_ok());
     }
 
-    // derive() must also accept the seed and produce v2 with both roots + a scanDir per category.
+    // derive() must also accept the seed: one space, one category, one scanDir.
     #[test]
     fn default_config_derives_cleanly() {
         let d = derive(&default_config());
         assert_eq!(d["version"], 2);
-        assert_eq!(d["roots"].as_array().unwrap().len(), 2);
-        assert_eq!(d["scanDirs"].as_array().unwrap().len(), 6);
+        assert_eq!(d["roots"].as_array().unwrap().len(), 1);
+        assert_eq!(d["scanDirs"].as_array().unwrap().len(), 1);
     }
 
     // The skill-learning loop (skillProposals) ships on: a fresh install must not require
@@ -865,7 +853,7 @@ mod tests {
     }
 
     #[test]
-    fn derive_empty_roots_list_gets_default_work_perso() {
+    fn derive_empty_roots_list_gets_the_default_space() {
         // Empty roots list (v2 only) → derive returns default Work/Perso roots (safety net).
         let cfg = json!({
             "categories": [
@@ -876,10 +864,10 @@ mod tests {
         assert!(validate(&cfg).is_ok());
         let d = derive(&cfg);
         let roots = d["roots"].as_array().unwrap();
-        // derive() fills in default Work/Perso.
-        assert_eq!(roots.len(), 2);
-        assert!(roots.iter().any(|r| r["name"] == "Work"));
-        assert!(roots.iter().any(|r| r["name"] == "Perso"));
+        // derive() fills in the default space, and the category moves under it.
+        assert_eq!(roots.len(), 1);
+        assert_eq!(roots[0]["name"], "Sessions");
+        assert_eq!(d["categories"][0]["root"], "Sessions");
     }
 
     #[test]

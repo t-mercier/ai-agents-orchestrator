@@ -863,7 +863,7 @@ pub(crate) fn configured_roots() -> Vec<std::path::PathBuf> {
 /// `abs.parent()` resolve to a root).
 pub(crate) fn is_deletable_session_dir(dir: &std::path::Path, roots: &[std::path::PathBuf]) -> bool {
     // Measure depth from the MOST SPECIFIC (longest) matching root — roots can nest
-    // (the default config has Perso=~ containing Work=~/work), so a category dir under
+    // (a config with Perso=~ containing Work=~/work, the old default), so a category dir under
     // the inner root would otherwise look session-deep under the outer one.
     roots
         .iter()

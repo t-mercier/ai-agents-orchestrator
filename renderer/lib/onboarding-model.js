@@ -2,7 +2,7 @@
 // filesystem predicate so every rule below is testable.
 //
 // The order the wizard imposes is not cosmetic. `import_session` refuses a category the
-// config does not carry, and a fresh install ships a space pointing at `~/work` — a path
+// config does not carry, and a fresh install ships a space pointing at `~/sessions` — a path
 // that exists on almost no machine. Importing before the taxonomy is real would either
 // fail or write someone's notes into a folder they never chose, so step 1 only *shows*
 // what was found, step 2 makes the taxonomy, and step 3 is the single pass that writes.

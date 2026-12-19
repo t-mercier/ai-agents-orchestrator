@@ -3,8 +3,8 @@
 // and calls the backend.
 //
 // The step order is load-bearing, not cosmetic. `import_session_headless` refuses a
-// category the config does not carry, and the shipped seed points its "Work" space at
-// `~/work` — a path that exists on almost no machine. So the taxonomy is built first, the
+// category the config does not carry, and the shipped seed points its "Sessions" space at
+// `~/sessions` — a path that exists on almost no machine. So the taxonomy is built first, the
 // sessions are then filed INTO it one by one, and only the last step writes.
 //
 // Each row carries its own space and category. One target for the whole batch was the
@@ -767,8 +767,8 @@
       categories: JSON.parse(JSON.stringify(live.categories || [])),
       ticketBaseUrl: live.ticketBaseUrl || '',
     }
-    if (!cfg.roots.length) cfg.roots = [{ name: 'Work', path: '' }]
-    if (!cfg.categories.length) cfg.categories = [{ name: 'FEAT', color: window.CSM_COLORS.newCategory, root: cfg.roots[0].name }]
+    if (!cfg.roots.length) cfg.roots = [{ name: 'Sessions', path: '' }]
+    if (!cfg.categories.length) cfg.categories = [{ name: 'GENERAL', color: window.CSM_COLORS.newCategory, root: cfg.roots[0].name }]
     $('onb-next').disabled = false
     $('onb-back').disabled = false
     $('onb-ticket').value = cfg.ticketBaseUrl

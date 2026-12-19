@@ -31,7 +31,7 @@ fn import_invocation(session_id: &str, category: &str, safe_name: &str, want_roo
 
 /// Which of these paths resolve. Batched: first-run setup checks every configured space
 /// in one round-trip, and a space pointing at a folder that does not exist is the single
-/// likeliest thing wrong on a fresh install — the seed ships `Work` → `~/work`.
+/// likeliest thing wrong on a fresh install — the seed ships `Sessions` → `~/sessions`.
 #[tauri::command]
 pub fn paths_exist(paths: Vec<String>) -> Vec<bool> {
     paths.iter().map(|p| config::expand(p)).map(|p| std::path::Path::new(&p).exists()).collect()

@@ -9,6 +9,11 @@ and this project aims to follow [Semantic Versioning](https://semver.org/).
 > section to the version + date and start a fresh **[Unreleased]** above it.
 
 ## [Unreleased]
+### Changed
+- **A fresh install starts with one space and one category.** The default config now has
+  a single `Sessions` space at `~/sessions` with one `GENERAL` category, instead of the
+  `Work` and `Perso` spaces and six categories. You add your own in Settings or during
+  first-run setup.
 
 ## [0.29.2] - 2026-12-17
 ### Changed

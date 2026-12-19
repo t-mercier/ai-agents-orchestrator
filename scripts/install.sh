@@ -131,16 +131,10 @@ if [ ! -f "$CONFIG" ]; then
 {
   "version": 2,
   "roots": [
-    { "name": "Work",  "path": "~/work", "vaultPath": "" },
-    { "name": "Perso", "path": "~", "vaultPath": "" }
+    { "name": "Sessions", "path": "~/sessions", "vaultPath": "" }
   ],
   "categories": [
-    { "name": "FEAT",   "color": "#7df0c0", "root": "Work" },
-    { "name": "BUG",    "color": "#ff9eb1", "root": "Work" },
-    { "name": "REVIEW", "color": "#d9a86e", "root": "Work" },
-    { "name": "CHORE",  "color": "#ffe17a", "root": "Work" },
-    { "name": "TEST",   "color": "#cdd0d6", "root": "Work" },
-    { "name": "PERSO",  "color": "#8fd9ff", "root": "Perso" }
+    { "name": "GENERAL", "color": "#7df0c0", "root": "Sessions" }
   ],
   "knowledge": { "enabled": false },
   "ticketBaseUrl": ""
