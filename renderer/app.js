@@ -235,6 +235,7 @@ window.SHORTCUT_ACTIONS = [
   { id: 'listView', label: 'List view', run: () => setViewMode('list') },
   { id: 'boardView', label: 'Board view', run: () => setViewMode('board') },
   { id: 'resume', label: 'Resume in terminal', session: ['Resume in terminal', 'Restart from notes'] },
+  { id: 'restart', label: 'Restart from notes', session: ['Restart from notes'] },
   { id: 'pause', label: 'Pause', session: ['Pause'] },
   { id: 'sync', label: 'Sync tickets and pull requests', session: ['Sync tickets and pull requests'] },
   { id: 'addToBoard', label: 'Add to board…', session: ['Add to board…'] },

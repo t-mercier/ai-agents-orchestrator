@@ -1512,17 +1512,17 @@ function sessionMenuRows(s) {
     // Its agents run headless: nothing to resume, restart, open or pause in a terminal.
     const why = 'A collab has no terminal: its agents run headless'
     rows.push(row('', '', 'Resume in terminal', why), row('', '', 'Pause', why))
-  } else if (canResume(s)) {
-    rows.push(row('terminal-toggle-btn',
-      `data-session="${escapeHtml(s.sessionId)}" data-cwd="${escapeHtml(s.cwd || '')}" data-notes="${escapeHtml(s.notesPath || '')}"`,
-      'Resume in terminal'))
   } else {
-    const slug = slugOf(s)
-    rows.push(slug
-      ? row('terminal-toggle-btn',
-          `data-session="${escapeHtml(s.sessionId || slug)}" data-cwd="${escapeHtml(s.cwd || '')}" data-restart-slug="${escapeHtml(slug)}" data-notes="${escapeHtml(s.notesPath || '')}"`,
-          'Restart from notes')
-      : row('', '', 'Resume in terminal', 'No transcript and no notes folder to restart from'))
+    if (canResume(s)) {
+      rows.push(row('terminal-toggle-btn',
+        `data-session="${escapeHtml(s.sessionId)}" data-cwd="${escapeHtml(s.cwd || '')}" data-notes="${escapeHtml(s.notesPath || '')}"`,
+        'Resume in terminal'))
+    }
+    // Restart follows the same rule as the Restart buttons (lib/restart-model.js), so a
+    // running session gets the save-then-restart flow here too.
+    const v = restartVerdict(s)
+    if (v.show) rows.push(v.enabled ? row('', restartAttrs(s, v), 'Restart from notes') : row('', '', 'Restart from notes', v.why))
+    else if (!canResume(s)) rows.push(row('', '', 'Resume in terminal', 'No transcript and no notes folder to restart from'))
   }
   if (!s.collab) {
     rows.push(canPause(s)
