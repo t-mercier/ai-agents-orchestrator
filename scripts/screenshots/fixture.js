@@ -154,7 +154,6 @@ const RESULTS = {
   brutus_status: { memoryCount: 3, running: false, hasConversation: false },
   brutus_reset: null,
   brutus_cancel: true,
-  can_reveal_terminal: false,
   discover_sessions: [],
   notes_closed_since: false,
   // What a Sync would have left behind. Synthetic like the rest — no network here.

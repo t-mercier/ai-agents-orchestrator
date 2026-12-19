@@ -43,10 +43,6 @@
     // Same reason as openExternal: callers fire-and-forget on a click, so a rejection was
     // an unhandled promise and the click on a folder looked like it did nothing.
     openPath: (p) => invoke('open_path', { path: p }).then(() => ({ ok: true })).catch((e) => ({ ok: false, error: String(e) })),
-    // Reveal an already-open session window: canReveal gates whether we offer the button.
-    canRevealTerminal: (pid) => invoke('can_reveal_terminal', { pid: pid || 0 }).catch(() => false),
-    revealTerminal: (pid) =>
-      invoke('reveal_terminal', { pid: pid || 0 }).then(() => ({ ok: true })).catch((e) => ({ ok: false, error: String(e) })),
 
     // ── Embedded terminal (src-tauri/src/pty.rs) ──
     // command (optional): a full shell command from start_session(embedded=true), run

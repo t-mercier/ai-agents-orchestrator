@@ -45,8 +45,8 @@ Nothing moves on its own — you close, you archive.
 
 Two things that save pain: a session's **`notes.md` is its memory** (it survives compaction —
 `/save-session` checkpoints it, `/close-session` wraps it up), and **one session = one process**
-(resuming one that's already running forks the conversation, so take *Reveal window* when the
-app warns you).
+(resuming one that's already running forks the conversation, so cancel when the app warns
+you).
 
 Full tour: **[the guide](docs/GUIDE.md)**.
 
@@ -207,7 +207,7 @@ cargo tauri build      # macOS: .app/.dmg · Linux: .deb/.AppImage — in src-ta
 ```
 
 > [!NOTE]
-> **Linux:** runs on X11 and Wayland (verified on GNOME/Wayland). One feature is macOS-only: *revealing* the window of a session you started in a terminal outside the app (there's no portable way to focus a window by tty on X11/Wayland), so that button is hidden on Linux. The in-app embedded terminal works.
+> **Linux:** runs on X11 and Wayland (verified on GNOME/Wayland).
 
 ## Session skills
 

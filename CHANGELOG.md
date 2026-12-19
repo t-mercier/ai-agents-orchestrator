@@ -14,6 +14,8 @@ and this project aims to follow [Semantic Versioning](https://semver.org/).
   app's own terminal: the "Embedded / Terminal" toggle, the "Open in external terminal" menu
   row and Settings' "Terminal app" are gone. A `terminalApp` key left in an older config is
   ignored. Sessions you start outside the app are still detected and listed as before.
+- **"Reveal window".** The "already running" warning no longer offers to bring forward the
+  Terminal or iTerm window of a session started outside the app.
 
 ## [0.29.2] - 2026-12-17
 ### Changed

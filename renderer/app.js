@@ -854,10 +854,6 @@ window.sessionNameFor = (sid) => {
   const s = (window._lastSessions || []).find(x => x.sessionId === sid)
   return (s && s.name) || 'This session'
 }
-window.sessionPidFor = (sid) => {
-  const s = (window._lastSessions || []).find(x => x.sessionId === sid)
-  return (s && s.pid) || 0
-}
 
 // Promise-based confirm dialog. Resolves 'confirm' | 'extra' | 'cancel'. The
 // optional extra button (extraLabel) sits between Cancel and the primary action.

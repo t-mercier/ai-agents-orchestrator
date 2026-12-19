@@ -2,7 +2,6 @@ mod config;
 mod pty;
 mod reader;
 mod git;
-mod terminal;
 mod skills;
 mod hooks;
 mod onboarding;
@@ -172,29 +171,6 @@ fn open_path(path: String) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
-
-/// Can we reveal an existing terminal window for this session? (Used to decide
-/// whether to OFFER the "Reveal window" button.) Check-only: no focus change, and
-/// the `is running` guard means it won't launch a terminal.
-#[tauri::command(async)]
-fn can_reveal_terminal(pid: i64) -> bool {
-    match terminal::session_tty(pid) {
-        Some(tty) => terminal::scan_terminals(&tty, false),
-        None => false,
-    }
-}
-
-/// Bring the session's existing terminal window/tab to the front (instead of
-/// opening a second instance). Errors if it can't be found.
-#[tauri::command(async)]
-fn reveal_terminal(pid: i64) -> Result<(), String> {
-    let tty = terminal::session_tty(pid).ok_or("session has no terminal tty")?;
-    if terminal::scan_terminals(&tty, true) {
-        Ok(())
-    } else {
-        Err("couldn't find that terminal window".into())
-    }
-}
 
 /// Strict category token — the real injection boundary, since the config JSON is
 /// hand-editable and bypasses config.validate(). Mirrors the Electron SAFE_CATEGORY.
@@ -1568,8 +1544,6 @@ pub fn run() {
             doctor::doctor_scan,
             doctor::doctor_repair,
             prstatus::sync_refs,
-            can_reveal_terminal,
-            reveal_terminal,
             hooks::hooks_status,
             hooks::hooks_wire_preview,
             hooks::wire_hooks,

@@ -1975,21 +1975,16 @@ function renderAll(sessions, selectedKey, tab = 'running', resort = false) {
 // innerHTML is rebuilt only when changed, per-element listeners would either be
 // lost or duplicated; delegation is immune to that and keeps hover/cursor stable.
 let delegationInstalled = false
-// Warn before resuming a session that's already live. Offers "Reveal window" ONLY
-// when we can actually locate its terminal window (canRevealTerminal pre-check),
-// else just Cancel / Open anyway. proceed() runs the original open on "Open anyway".
+// Warn before resuming a session that's already live: Cancel / Open anyway.
+// proceed() runs the original open on "Open anyway".
 async function warnAlreadyRunning(sid, body, proceed) {
   if (!window.confirmAction) { proceed(); return }
-  const pid = window.sessionPidFor ? window.sessionPidFor(sid) : 0
-  const canReveal = pid && window.api.canRevealTerminal ? await window.api.canRevealTerminal(pid) : false
   const choice = await window.confirmAction({
     title: '🚨 Session already running',
     body,
     confirmLabel: 'Open anyway',
-    extraLabel: canReveal ? 'Reveal window' : null,
   })
-  if (choice === 'extra') window.api.revealTerminal(pid)
-  else if (choice === 'confirm') proceed()
+  if (choice === 'confirm') proceed()
 }
 
 // ── Resume / Restart routing ──

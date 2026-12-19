@@ -113,8 +113,8 @@ out in.
 
 Resuming a session doesn't attach to a running one: `claude --resume` starts a **second
 process** on the same conversation, and from there the two diverge. If the app warns you
-that a session is already running, take **Reveal window** to jump to the existing one
-rather than *Open anyway* — the warning exists precisely to stop you forking your own work.
+that a session is already running, cancel and go back to the existing one rather than
+*Open anyway* — the warning exists precisely to stop you forking your own work.
 
 ## Why this matters: notes that beat "compaction"
 
