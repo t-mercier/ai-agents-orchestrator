@@ -2517,3 +2517,6 @@ body.bru-resizing .layout { transition: none; }
 .om-error { color: var(--danger); font-size: 12.5px; margin: 0 0 8px; }
 .om-external pre.om-line { white-space: pre-wrap; word-break: break-all; font: 12px var(--mono, ui-monospace, Menlo, monospace); padding: 8px; border-radius: 8px;
   background: rgba(var(--tint), 0.06); }
+
+/* A +New field that does not apply to the chosen agent. */
+.modal-field.disabled { opacity: 0.5; }

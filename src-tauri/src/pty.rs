@@ -35,6 +35,33 @@ fn model_flag_from(cfg: &serde_json::Value) -> String {
     }
 }
 
+/// Like `model_flag`, but a model the session itself carries (`model:` in its notes.md)
+/// wins over `claudeModel`. Order: per-session model > `claudeModel` > no flag. Used only
+/// by the interactive launches of one session (new, Restart, Resume); headless
+/// maintenance runs keep `model_flag`.
+pub fn model_flag_for(session_model: Option<&str>) -> String {
+    model_flag_with(&crate::config::load(), session_model)
+}
+
+fn model_flag_with(cfg: &serde_json::Value, session_model: Option<&str>) -> String {
+    // Re-validated here: notes.md is a file the user (or another tool) can edit, and the
+    // value ends up on a command line.
+    match session_model.map(str::trim).filter(|m| crate::advisors::valid_model(m)) {
+        Some(m) => format!(" --model {}", shell_quote(m)),
+        None => model_flag_from(cfg),
+    }
+}
+
+/// The `model:` a session's notes.md records, if any.
+pub fn notes_model(content: &str) -> Option<String> {
+    crate::reader::parse_frontmatter(content).get("model").cloned()
+}
+
+/// The per-session model recorded in the notes.md at `path`, if readable.
+pub fn model_of_notes(path: Option<&std::path::Path>) -> Option<String> {
+    path.and_then(|p| std::fs::read_to_string(p).ok()).and_then(|c| notes_model(&c))
+}
+
 struct Session {
     master: Box<dyn MasterPty + Send>,
     writer: SharedWriter,
@@ -232,6 +259,10 @@ pub fn pty_spawn(
         return Err("invalid slug".into());
     }
     let (agent, agent_notes) = resolve_agent(agent.as_deref(), notes_path.as_deref(), crate::notes_md_under_root)?;
+    // The session's own model (notes.md `model:`) for a Claude Resume or Restart, read from
+    // the notes path the renderer sends with both.
+    let session_model =
+        model_of_notes(notes_path.as_deref().and_then(|n| crate::notes_md_under_root(n).ok()).as_deref());
     let mut sessions = state.sessions.lock().unwrap();
     if let Some(existing) = sessions.get_mut(&session_id) {
         // A pty whose child already exited (user typed `exit`, or claude quit) still has
@@ -299,7 +330,7 @@ pub fn pty_spawn(
             "cd {} && claude --resume {}{} --permission-mode auto{}",
             shell_quote(&cwd),
             shell_quote(&crate::resume_target(&session_id)),
-            model_flag(),
+            model_flag_for(session_model.as_deref()),
             settings_arg,
         )
     } else {
@@ -309,7 +340,7 @@ pub fn pty_spawn(
         format!(
             "cd {} && claude{} --permission-mode auto{} {}",
             shell_quote(&cwd),
-            model_flag(),
+            model_flag_for(session_model.as_deref()),
             settings_arg,
             shell_quote(&format!("/restart-session {restart_slug}")),
         )
@@ -485,6 +516,14 @@ mod tests {
     fn an_unset_model_sends_no_flag_at_all() {
         assert_eq!(model_flag_from(&json!({})), "");
         assert_eq!(model_flag_from(&json!({ "claudeModel": "" })), "");
+        // Per-session model > claudeModel > no flag.
+        let cfg = json!({ "claudeModel": "opus[1m]" });
+        assert_eq!(super::model_flag_with(&cfg, Some("sonnet")), " --model 'sonnet'");
+        assert_eq!(super::model_flag_with(&cfg, None), " --model 'opus[1m]'");
+        assert_eq!(super::model_flag_with(&json!({}), None), "");
+        assert_eq!(super::model_flag_with(&cfg, Some("--evil")), " --model 'opus[1m]'", "an invalid recorded model is ignored");
+        assert_eq!(super::notes_model("---\nname: x\nmodel: opus[1m]\n---\n"), Some("opus[1m]".to_string()));
+        assert_eq!(super::notes_model("---\nname: x\n---\n"), None);
         assert_eq!(model_flag_from(&json!({ "claudeModel": "   " })), "");
     }
 

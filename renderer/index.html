@@ -95,6 +95,13 @@
         <span class="field-hint field-warn">Starting <strong>inside a repo</strong> also runs <code>git fetch</code> and <strong>rebases the branch onto <code>origin</code></strong> — with Branch blank it uses the branch you are already on. Pick a folder outside any repo, or leave <strong>Start in</strong> blank, to skip git entirely.</span>
       </label>
 
+      <!-- Model for this session alone: blank follows Settings. Greyed for non-Claude
+           agents (the Codex and Copilot models are set in Settings). Filled in app.js. -->
+      <label class="modal-field inline-field" id="ns-model-field">
+        <span>Model</span>
+        <select id="ns-model"></select>
+      </label>
+
       <!-- REVIEW only: the GitHub PR being reviewed → shows a GitHub icon to open it. -->
       <label class="modal-field" id="ns-pr-field" hidden>
         <span>PR to review <em>(GitHub PR URL)</em></span>
