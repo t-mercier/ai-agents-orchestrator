@@ -62,15 +62,6 @@ test.describe('board', () => {
 })
 
 test.describe('settings', () => {
-  test('saving Settings keeps the chosen terminal app', async ({ page }) => {
-    await page.evaluate(() => { window.CSM_CONFIG.terminalApp = 'iterm' })
-    await page.locator('#settings-btn').click()
-    await expect(page.locator('#set-terminal')).toHaveValue('iterm')
-    await page.locator('#settings-modal form').evaluate((f) => f.requestSubmit())
-    await expect.poll(() => page.evaluate(() => window.__LAST_SET_CONFIG__ && window.__LAST_SET_CONFIG__.terminalApp))
-      .toBe('iterm')
-  })
-
   test('closing Settings mid-remap does not swallow the next key', async ({ page }) => {
     await page.locator('#settings-btn').click()
     await page.locator('[data-settings-tab="shortcuts"]').click()

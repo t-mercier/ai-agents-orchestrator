@@ -43,9 +43,6 @@
     // Same reason as openExternal: callers fire-and-forget on a click, so a rejection was
     // an unhandled promise and the click on a folder looked like it did nothing.
     openPath: (p) => invoke('open_path', { path: p }).then(() => ({ ok: true })).catch((e) => ({ ok: false, error: String(e) })),
-    // Propagates: ui.js wraps it in warnAlreadyRunning / its own error toast, which needs the
-    // rejection to reach it.
-    openInTerminal: (cwd, sessionId) => invoke('open_in_terminal', { cwd: cwd || '', sessionId }),
     // Reveal an already-open session window: canReveal gates whether we offer the button.
     canRevealTerminal: (pid) => invoke('can_reveal_terminal', { pid: pid || 0 }).catch(() => false),
     revealTerminal: (pid) =>
@@ -93,14 +90,13 @@
     onEvent: (name, cb) => window.__TAURI__.event.listen(name, (e) => cb(e.payload)),
 
     // ── New-session launcher (src-tauri/src/lib.rs) ──
-    // embedded=false (default): launches an external iTerm tab, returns { ok }.
-    // embedded=true: launches NOTHING — returns { ok, command, notesPath } so the renderer
-    // can run the command in an in-app pty keyed by notesPath.
-    startSession: ({ category, name, ticket, startIn, branch, prLink, root, embedded, agent } = {}) =>
+    // Launches NOTHING itself — returns { ok, command, notesPath } so the renderer can run
+    // the command in an in-app pty keyed by notesPath.
+    startSession: ({ category, name, ticket, startIn, branch, prLink, root, agent } = {}) =>
       invoke('start_session', {
         category: category || '', name: name || '', ticket: ticket || '',
         startIn: startIn || '', branch: branch || '', prLink: prLink || '', root: root || '',
-        embedded: !!embedded, agent: agent || null,
+        agent: agent || null,
       })
         .then((res) => ({ ok: true, ...(res || {}) }))
         .catch((e) => ({ ok: false, error: String(e) })),
@@ -132,12 +128,6 @@
     // ── Delete an archived session: move its folder to the OS Trash (recoverable) ──
     deleteSession: (notesPath) =>
       invoke('delete_session', { notesPath: notesPath || '' })
-        .then(() => ({ ok: true }))
-        .catch((e) => ({ ok: false, error: String(e) })),
-
-    // ── Reopen a closed/archived session via /restart (src-tauri/src/lib.rs) ──
-    restoreSession: (slug, sessionId) =>
-      invoke('restore_session', { slug: slug || '', sessionId: sessionId || '' })
         .then(() => ({ ok: true }))
         .catch((e) => ({ ok: false, error: String(e) })),
 

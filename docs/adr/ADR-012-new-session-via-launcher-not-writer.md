@@ -1,5 +1,7 @@
 # ADR-012 — Start new sessions as a launcher, never by writing state
 
+> **Update 2026-12-19:** the external-terminal path described here (opening a session in iTerm or Terminal.app) was removed. The app now uses only its embedded terminal; `open_in_terminal`, `restore_session` and the `terminalApp` setting no longer exist.
+
 **Status:** Accepted
 
 ## Context

@@ -128,16 +128,6 @@ test('Close on a Codex session says it closes without a summary', async ({ page 
   expect(await page.evaluate(() => window.__CALLS__.some(c => c.cmd === 'wrap_session'))).toBe(false)
 })
 
-test('a Codex session cannot be opened in an external terminal, and says why', async ({ page }) => {
-  await stub(page, ALL)
-  await page.goto('/index.html')
-  await page.waitForFunction(() => window.__SHOT_READY__ === true, { timeout: 15_000 })
-  await page.locator('.list-card', { hasText: 'try codex' }).click({ button: 'right' })
-  const row = page.locator('.board-menu button', { hasText: 'Open in external terminal' })
-  await expect(row).toBeDisabled()
-  await expect(row).toHaveAttribute('title', /app's terminal/)
-})
-
 test('a failed agent probe says so in +New instead of hiding the agents', async ({ page }) => {
   await page.addInitScript(() => {
     let t

@@ -64,7 +64,7 @@ fn flush_folds() {
     }
 }
 
-use crate::{is_safe_slug, is_valid_session_id};
+use crate::is_valid_session_id;
 
 /// A `~/.claude/sessions/<pid>.json`, parsed. Only the leading object counts: Claude Code
 /// has been seen rewriting one shorter without truncating it, leaving a stray `}` behind,
@@ -270,7 +270,7 @@ fn read_transcript(sid: &str) -> Transcript {
     // already validate, but get_sessions() folds the sid straight from a
     // sessions/*.json written by another process — a `..`-laden sid would otherwise
     // let read_dir + join escape ~/.claude/projects. Guarding here covers every caller
-    // in one place (matches resolve_session_cwd / resolve_slug_cwd).
+    // in one place (matches resolve_session_cwd).
     if !is_valid_session_id(sid) {
         return Transcript::default();
     }
@@ -416,46 +416,6 @@ pub fn resolve_session_cwd(sid: &str) -> Option<String> {
         return None;
     }
     read_transcript(sid).launch_cwd
-}
-
-/// Fall-back launch dir for a slug when its transcript cwd is gone (closed/archived
-/// sessions usually have no live transcript): find its `notes.md` under a configured
-/// scanDir and return that SPACE's root — the scanDir base's parent, i.e. `<space>` in
-/// `<space>/<CATEGORY>/<slug>`. So a Work session restarts in Work, not in $HOME.
-pub fn resolve_slug_cwd(slug: &str) -> Option<String> {
-    let (notes, base) = slug_notes(slug)?;
-    restart_dir(&notes, &base)
-}
-
-/// The notes.md of the session folder `slug` under a configured category, and that base.
-fn slug_notes(slug: &str) -> Option<(PathBuf, PathBuf)> {
-    if !is_safe_slug(slug) {
-        return None;
-    }
-    let cfg = crate::config::load();
-    let dirs = cfg.get("scanDirs").and_then(Value::as_array)?;
-    for sd in dirs {
-        let base = match sd.get("base").and_then(Value::as_str) {
-            Some(b) => b,
-            None => continue,
-        };
-        let notes = std::path::Path::new(base).join(slug).join("notes.md");
-        if notes.is_file() {
-            return Some((notes, PathBuf::from(base)));
-        }
-    }
-    None
-}
-
-pub(crate) fn notes_for_slug(slug: &str) -> Option<PathBuf> {
-    slug_notes(slug).map(|(n, _)| n)
-}
-
-/// Where a session restarted from its notes opens: the Start-in folder they record, else
-/// the space root (the category folder's parent).
-fn restart_dir(notes: &std::path::Path, base: &std::path::Path) -> Option<String> {
-    let start_in = fs::read_to_string(notes).ok().and_then(|c| parse_frontmatter(&c).get("start_in").cloned());
-    session_dir(start_in.as_deref(), None, base.parent().map(|p| p.to_string_lossy().into_owned()))
 }
 
 /// Claude Code prepends machine context to the first user turn — skill bodies,
@@ -2209,23 +2169,6 @@ mod tests {
     }
     use super::remember_identity;
     use super::session_dir;
-
-    // Restart with the transcript gone read the space root only, so a session started in a
-    // chosen folder restarted outside it.
-    #[test]
-    fn a_restart_from_notes_goes_back_to_the_recorded_folder() {
-        let tmp = std::env::temp_dir().join(format!("ao-slug-dir-{}", std::process::id()));
-        let base = tmp.join("space").join("FEAT");
-        let chosen = tmp.join("code");
-        std::fs::create_dir_all(base.join("s1")).unwrap();
-        std::fs::create_dir_all(&chosen).unwrap();
-        let notes = base.join("s1").join("notes.md");
-        std::fs::write(&notes, format!("---\nname: s1\nstart_in: {}\n---\n", chosen.display())).unwrap();
-        assert_eq!(super::restart_dir(&notes, &base), Some(chosen.to_string_lossy().to_string()));
-        std::fs::write(&notes, "---\nname: s1\n---\n").unwrap();
-        assert_eq!(super::restart_dir(&notes, &base), Some(tmp.join("space").to_string_lossy().to_string()));
-        let _ = std::fs::remove_dir_all(&tmp);
-    }
 
     // A session works in its space root unless the user chose a Start-in folder; the
     // folder its conversation started in is not a choice.

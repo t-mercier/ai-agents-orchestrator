@@ -1774,14 +1774,7 @@ button.ticket-tag:hover { color: var(--accent); background: rgba(var(--accent-rg
    both classes (kept for the delegated handlers' data-* selectors). */
 .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
-/* Open actions (Option A): destination toggle + Resume/Restart verbs. */
-/* Destination toggle sits in the Actions row beside the Resume/Restart verbs, so it
-   matches their height (32px), border & type — a segmented control in the same family. */
-.open-toggle { display: inline-flex; align-items: center; box-sizing: border-box; height: 32px; background: rgba(var(--tint), 0.08); border: 0.5px solid var(--card-border); border-radius: 9px; padding: 3px; gap: 2px; }
-.open-dest { display: inline-flex; align-items: center; gap: 5px; height: 26px; border: none; background: none; color: var(--text-secondary); font-family: var(--font); font-size: 12px; font-weight: 600; padding: 0 11px; border-radius: 6px; cursor: pointer; }
-.open-dest svg { width: 14px; height: 14px; }
-.open-dest:hover { color: var(--text-primary); }
-.open-dest.active { background: rgba(var(--tint), 0.16); color: var(--text-primary); }
+/* Open actions: Resume/Restart verbs. */
 .act-verb { display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 12px; border-radius: 9px; border: 0.5px solid var(--card-border); background: rgba(var(--tint), 0.05); color: var(--text-primary); font-family: var(--font); font-size: 12px; font-weight: 600; cursor: pointer; transition: background 0.12s, border-color 0.12s; }
 .act-verb svg { width: 14px; height: 14px; }
 .act-verb:hover { background: rgba(var(--tint), 0.09); border-color: rgba(var(--tint), 0.22); }
@@ -1822,8 +1815,7 @@ button.ticket-tag:hover { color: var(--accent); background: rgba(var(--accent-rg
    the icon's left edge (grows rightward, into the pane) rather than centered — a
    centered tooltip on the left-most icons overflowed left past the detail pane and
    got clipped by its overflow / hidden under the list panel. */
-/* Tooltips are scoped to .act icon-only buttons. The Option-A controls (destination
-   toggle + Resume/Restart) carry their own text labels, so they're left out
+/* Tooltips are scoped to .act icon-only buttons. The Resume/Restart verbs carry their own text labels, so they're left out
    deliberately — a hover bubble there was redundant. */
 .act[data-tip]:hover::after {
   content: attr(data-tip);

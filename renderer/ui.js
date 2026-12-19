@@ -1183,17 +1183,8 @@ function openBoardMenu(anchor, key) {
   }, 0)
 }
 
-// ── Open actions (Option A): destination toggle + Resume/Restart verbs ──
-// The toggle is a sticky pref (window.getOpenIn); both verbs honour it. Resume only
-// when the transcript is present; Restart whenever a notes slug exists.
-function destinationToggle() {
-  const dest = (window.getOpenIn && window.getOpenIn()) || 'embedded'
-  const kbd = svgIcon('<polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/>')
-  const ext = svgIcon('<path d="M21 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h6"/><path d="m21 3-9 9"/><path d="M15 3h6v6"/>')
-  const seg = (val, label, glyph) =>
-    `<button type="button" class="open-dest ${dest === val ? 'active' : ''}" data-open-dest="${val}" data-tip="Open sessions in ${label}">${glyph}${label}</button>`
-  return `<span class="open-toggle">${seg('embedded', 'Embedded', kbd)}${seg('terminal', 'Terminal', ext)}</span>`
-}
+// ── Open actions: Resume/Restart verbs ──
+// Resume only when the transcript is present; Restart whenever a notes slug exists.
 function resumeBtn(s) {
   if (!canResume(s)) return ''
   return `<button class="act-verb primary" data-open-resume data-session="${escapeHtml(s.sessionId)}" data-cwd="${escapeHtml(s.cwd || '')}" data-notes="${escapeHtml(s.notesPath || '')}"
@@ -1305,21 +1296,12 @@ function renderDetailPanel(s, tab = 'running') {
     ? detailSection('Next steps', `<div class="detail-next-steps">${renderMarkdown(s.nextSteps)}</div>`)
     : ''
 
-  // Icon toolbar: embedded terminal (primary) first, then external terminal, then
-  // ticket / PR / restart / notes — each only when relevant.
-  // Launch actions grouped first (resume embedded · resume external · restart),
-  // then the reference actions (ticket · PR · notes).
-  // Launch cluster: destination toggle + Resume/Restart (Option A) — replaces the
-  // old mixed icons (embedded/iterm × resume/restart). Then a separator, then the
-  // reference actions (ticket / PR / notes / board).
+  // Launch verbs (Resume / Restart / Close) first, then a separator, then the reference
+  // actions (ticket / PR / notes / board).
   const resume = resumeBtn(s)
   const restart = restartBtn(s)
   const close = closeVerb(s)
-  // Only show the destination toggle when there's at least one launch verb to apply it
-  // to — Close is not one, it never opens a terminal.
-  const launch = (resume || restart || close)
-    ? [(resume || restart) ? destinationToggle() : '', resume, restart, close].filter(Boolean).join('')
-    : ''
+  const launch = [resume, restart, close].filter(Boolean).join('')
   // The ticket / PR icons belong here even though the meta rows list the same links:
   // those rows sit at the top of a pane you have usually scrolled past by the time you
   // reach this row, so dropping them from the toolbar simply lost the shortcut.
@@ -1514,7 +1496,7 @@ function sessionMenuRows(s) {
   if (s.collab) {
     // Its agents run headless: nothing to resume, restart, open or pause in a terminal.
     const why = 'A collab has no terminal: its agents run headless'
-    rows.push(row('', '', 'Resume in terminal', why), row('', '', 'Open in external terminal', why), row('', '', 'Pause', why))
+    rows.push(row('', '', 'Resume in terminal', why), row('', '', 'Pause', why))
   } else if (canResume(s)) {
     rows.push(row('terminal-toggle-btn',
       `data-session="${escapeHtml(s.sessionId)}" data-cwd="${escapeHtml(s.cwd || '')}" data-notes="${escapeHtml(s.notesPath || '')}"`,
@@ -1528,14 +1510,6 @@ function sessionMenuRows(s) {
       : row('', '', 'Resume in terminal', 'No transcript and no notes folder to restart from'))
   }
   if (!s.collab) {
-    // The external terminal runs `claude --resume`: only a resumable Claude Code session.
-    rows.push(agentOf(s)
-      ? row('', '', 'Open in external terminal', `${AGENT_NAMES[agentOf(s)]} sessions run in the app's terminal`)
-      : !s.cwd
-        ? row('', '', 'Open in external terminal', 'This session has no working directory')
-        : canResume(s)
-          ? row('pill', `data-cwd="${escapeHtml(s.cwd)}" data-session="${escapeHtml(s.sessionId)}" data-notes="${escapeHtml(s.notesPath || '')}"`, 'Open in external terminal')
-          : row('', '', 'Open in external terminal', 'No conversation to resume in a terminal'))
     rows.push(canPause(s)
       ? row('pause-btn', `data-pause-sid="${escapeHtml(s.sessionId || '')}" data-pause-notes="${escapeHtml(s.notesPath || '')}"`, 'Pause')
       : row('', '', 'Pause', 'Nothing to pause — no terminal is open for this session'))
@@ -1593,7 +1567,7 @@ function omChip(s) {
 window.omChip = omChip
 
 // Whether the invitation can be typed into the session's terminal now: `{ key }` (its
-// embedded terminal), `{ external: true }` (a terminal the app cannot type into), `{ why }`,
+// embedded terminal), `{ external: true }` (a session started outside the app, whose terminal the app cannot type into), `{ why }`,
 // or `{ hidden: true }` for a session that is not open — models are invited into a session
 // that runs, never before it starts (her words, 2026-09-30: "ça n'a juste pas de sens").
 // The same verdict pinned skills get: never type into a turn or an answer.
@@ -2018,10 +1992,9 @@ async function warnAlreadyRunning(sid, body, proceed) {
   else if (choice === 'confirm') proceed()
 }
 
-// ── Resume / Restart routing (verb × destination) ──
-// Shared by the detail-panel Option-A buttons, the Enter key, and the hover quick-
-// actions on cards — all route through these so the "already running" guard and the
-// embedded-vs-external split stay in one place.
+// ── Resume / Restart routing ──
+// Shared by the detail-panel buttons, the Enter key, and the hover quick-actions on
+// cards — all route through these so the "already running" guard stays in one place.
 // Resuming archived work un-archives it: strip the ARCHIVED marker so the session rejoins
 // the live lifecycle (it lands in Closed/stale when it stops, instead of snapping straight
 // back to Archived the moment its terminal dies). No-op when there's no marker;
@@ -2032,15 +2005,8 @@ function unarchiveOnResume(notesPath) {
 
 function routeResume(sid, cwd, notesPath) {
   unarchiveOnResume(notesPath)
-  // A Codex or Copilot session is only seen running in the app's own terminal.
-  const dest = agentFor(sid, notesPath) ? 'embedded' : (window.getOpenIn ? window.getOpenIn() : 'embedded')
   const liveKey = window.liveTerminalKeyFor ? window.liveTerminalKeyFor(sid, notesPath) : null
-  if (dest === 'terminal') {
-    const open = () => window.api.openInTerminal(cwd, sid)
-    const live = (window.isSessionLive && window.isSessionLive(sid)) || !!liveKey
-    if (live) warnAlreadyRunning(sid, `"${window.sessionNameFor(sid)}" is already running — opening it in your terminal starts a second instance on the same session.`, open)
-    else open()
-  } else if (window.toggleEmbeddedTerminal) {
+  if (window.toggleEmbeddedTerminal) {
     // Already has a live embedded terminal? Re-reveal it — never warn "already running"
     // or start a 2nd instance. liveTerminalKeyFor matches by notes.md (stable across the
     // sid changes a resume causes), so a backgrounded terminal keyed by an older sid is
@@ -2079,14 +2045,11 @@ function liveTerminalKeyFor(sid, notesPath) {
 window.liveTerminalKeyFor = liveTerminalKeyFor
 // The embedded terminal lives in the List view's detail panel — not the cramped
 // board slide-over. So before opening it, leave any other view for List.
-// (External-terminal resumes never call this — they open their own window.)
 function toListForEmbedded() {
   if (window.viewMode && window.viewMode !== 'list' && window.setViewMode) window.setViewMode('list')
 }
 function routeRestart(slug, sid, cwd, notesPath) {
-  const dest = agentFor(sid, notesPath) ? 'embedded' : (window.getOpenIn ? window.getOpenIn() : 'embedded')
-  if (dest === 'terminal') window.api.restoreSession(slug, sid)
-  else if (window.toggleEmbeddedTerminal) {
+  if (window.toggleEmbeddedTerminal) {
     // Re-reveal an existing terminal for this notes.md if it's already live.
     const liveKey = window.liveTerminalKeyFor ? window.liveTerminalKeyFor(sid, notesPath) : null
     if (liveKey && window.openTerminalPane) { toListForEmbedded(); window.openTerminalPane(liveKey, cwd || ''); return }
@@ -2094,7 +2057,7 @@ function routeRestart(slug, sid, cwd, notesPath) {
   }
 }
 // Pick the right verb for a session (Resume when possible, else Restart from notes)
-// and route per the destination pref. Used by Enter + hover quick-actions.
+// and open it in the embedded terminal. Used by Enter + hover quick-actions.
 function openSessionDefault(s) {
   if (s.collab) return false
   if (canResume(s)) { routeResume(s.sessionId, s.cwd || '', s.notesPath || ''); return true }
@@ -2105,7 +2068,6 @@ function openSessionDefault(s) {
 window.routeResume = routeResume
 window.routeRestart = routeRestart
 window.openSessionDefault = openSessionDefault
-window.destinationToggle = destinationToggle   // reused by the +New modal (app.js)
 
 // ── The session actions, each the one code path its controls share ──
 // The card icons, the detail panel's verbs and the right-click menu reach these through
@@ -2366,18 +2328,7 @@ function installDelegatedHandlers() {
       return
     }
 
-    // ── Open actions (Option A) ──
-    const destSeg = e.target.closest('[data-open-dest]')
-    if (destSeg && window.setOpenIn) {
-      window.setOpenIn(destSeg.dataset.openDest)
-      // Reflect the pick on every visible destination toggle — the detail-panel one AND
-      // the +New modal's (they share the csm.openIn pref).
-      document.querySelectorAll('.open-dest').forEach(b =>
-        b.classList.toggle('active', b.dataset.openDest === destSeg.dataset.openDest))
-      const sel = sessionByKey(window._lastSelectedKey)
-      if (sel && window.renderDetailPanel) renderDetailPanel(sel, activeTab)   // refresh active segment + routing
-      return
-    }
+    // ── Open actions ──
     const resumeEl = e.target.closest('[data-open-resume]')
     if (resumeEl) {
       e.stopPropagation()
@@ -2388,23 +2339,6 @@ function installDelegatedHandlers() {
     if (restartEl) {
       e.stopPropagation()
       routeRestart(restartEl.dataset.restoreSlug, restartEl.dataset.restoreSid || '', restartEl.dataset.cwd || '', restartEl.dataset.notes || '')
-      return
-    }
-
-    const iterm = e.target.closest('.pill[data-cwd]')
-    if (iterm) {
-      const sid = iterm.dataset.session
-      const open = () => {
-        unarchiveOnResume(iterm.dataset.notes || '')
-        window.api.openInTerminal(iterm.dataset.cwd, sid)
-      }
-      // Already live (running, or we already hold an embedded terminal)? Opening
-      // another instance attaches a second process to the same session — warn first.
-      const live = (window.isSessionLive && window.isSessionLive(sid)) ||
-                   (window.hasLiveTerminal && window.hasLiveTerminal(sid))
-      if (live) {
-        warnAlreadyRunning(sid, `"${window.sessionNameFor(sid)}" is already running — you likely have it open in a terminal. Resuming opens a second instance on the same session, which can clash.`, open)
-      } else { open() }
       return
     }
 
@@ -2424,9 +2358,6 @@ function installDelegatedHandlers() {
 
     const folder = e.target.closest('[data-folder]')
     if (folder) { window.api.openPath(folder.dataset.folder); return }
-
-    const reopen = e.target.closest('.pill[data-restore-slug]')
-    if (reopen) { window.api.restoreSession(reopen.dataset.restoreSlug, reopen.dataset.restoreSid || ''); return }
 
     const term = e.target.closest('.terminal-toggle-btn')
     if (term && window.toggleEmbeddedTerminal) {

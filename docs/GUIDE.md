@@ -40,12 +40,9 @@ The one thing worth getting straight:
 
 > Whichever you use, the terminal opens at the **root of the session's space** — the folder you picked for that space in Settings. One rule for every session, so moving a space moves its sessions with it.
 
-Each can open **in the app's embedded terminal** or **in your own terminal**, with the toggle next to the button.
-
-**Prefer the embedded one.** The whole point of the app is to stop juggling a dozen
-terminal windows: every session gets its own terminal *inside* the app, and switching
-sessions is a click. Opening in your own terminal still works — but you're back to
-hunting for the right window, which is the problem this replaces.
+Each opens **in the app's embedded terminal**. The whole point of the app is to stop
+juggling a dozen terminal windows: every session gets its own terminal *inside* the app,
+and switching sessions is a click.
 
 ## Bringing in sessions you started outside the app
 

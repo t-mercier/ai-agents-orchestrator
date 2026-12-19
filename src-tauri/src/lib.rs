@@ -214,8 +214,8 @@ pub(crate) fn is_valid_session_id(s: &str) -> bool {
 }
 
 /// A session folder slug safe at its boundaries (filesystem path component, skill
-/// prompt): non-empty, `[A-Za-z0-9._-]` only. Shared by restore_session,
-/// reader::resolve_slug_cwd and pty::pty_spawn's restart_slug.
+/// prompt): non-empty, `[A-Za-z0-9._-]` only. Shared by
+/// pty::pty_spawn's restart_slug.
 pub(crate) fn is_safe_slug(s: &str) -> bool {
     !s.is_empty() && s.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
 }
@@ -263,7 +263,7 @@ pub(crate) fn root_flag(want_root: &str) -> String {
     }
 }
 
-/// Sanitize a session NAME for the skill prompt + YAML frontmatter + iTerm title:
+/// Sanitize a session NAME for the skill prompt + YAML frontmatter + terminal title:
 /// whitespace collapsed to single spaces, restricted to unicode letters/digits/spaces +
 /// a small punctuation set (excludes backtick, $, ", \\, newline — the chars that break
 /// the downstream shell-quote / YAML / title), trimmed and capped at 120 chars. May
@@ -277,40 +277,6 @@ pub(crate) fn sanitize_session_name(name: &str) -> String {
         .collect();
     let joined = cleaned.split_whitespace().collect::<Vec<_>>().join(" ");
     joined.chars().take(120).collect::<String>().trim().to_string()
-}
-
-/// Resume a session's full conversation in the user's terminal. sessionId is regex-
-/// restricted; the cwd is POSIX single-quoted, and `claude --model 'opus[1m]'` must stay
-/// quoted (the `[1m]` would otherwise be glob-expanded by the shell and the launch fails).
-#[tauri::command(async)]
-fn open_in_terminal(cwd: String, session_id: String) -> Result<(), String> {
-    if !is_valid_session_id(&session_id) {
-        return Err("invalid session id".into());
-    }
-    // Closed sessions may send an empty/relative cwd — only cd when it's absolute.
-    // --permission-mode auto: a resumed session must be able to run /close-session and
-    // /save-session, which WRITE notes.md (and so bail in plan mode at their Step 0). Plan
-    // mode would leave the session perpetually "stale" because the close never records.
-    // Matches +New / Import (which already force auto for the same reason).
-    let settings_arg = launch_settings_arg();
-    let session_id = resume_target(&session_id);
-    let cmd = if std::path::Path::new(&cwd).is_absolute() {
-        format!(
-            "cd {} && claude --resume {}{} --permission-mode auto{}",
-            pty::shell_quote(&cwd),
-            session_id,
-            pty::model_flag(),
-            settings_arg,
-        )
-    } else {
-        format!(
-            "claude --resume {}{} --permission-mode auto{}",
-            session_id,
-            pty::model_flag(),
-            settings_arg,
-        )
-    };
-    terminal::launch_in_terminal(&cmd)
 }
 
 /// A git branch name safe to pass to `git checkout` and into a shell command.
@@ -329,9 +295,9 @@ fn is_safe_branch(b: &str) -> bool {
         && b.bytes().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'.' | b'_' | b'/' | b'-'))
 }
 
-/// Validate the folder a session will open in BEFORE spawning iTerm: absolute, no
+/// Validate the folder a session will open in BEFORE spawning the terminal: absolute, no
 /// leading dash, exists, is a directory. Returns the canonical path. This is the only
-/// feedback channel — once iTerm is spawned, a failed `cd`/`checkout` is invisible to
+/// feedback channel — once the terminal is spawned, a failed `cd`/`checkout` is invisible to
 /// the form (the spawn already succeeded), so we pre-flight here.
 ///
 /// Deliberately NOT a git check. A session opens where the work is, and plenty of work
@@ -409,16 +375,15 @@ fn branch_target_error(branch_given: bool, dir_given: bool, dir_is_git: bool) ->
     None
 }
 
-/// Launch a NEW session: open `claude` + the `/start-session` skill. Default (external)
-/// opens a new iTerm tab; `embedded` instead returns the command + the notes.md path the
-/// skill will create, so the dashboard can run it in an in-app pty (the renderer keys the
-/// embedded terminal by that notesPath — see the embedded branch).
+/// Prepare a NEW session: returns the `claude` + `/start-session` command and the notes.md
+/// path the skill will create, so the dashboard can run it in an in-app pty (the renderer
+/// keys the embedded terminal by that notesPath).
 /// Launches from the chosen folder when given — any folder, not only a git checkout —
 /// else the category's scope root. A Branch additionally requires that folder to be a
 /// checkout, and is checked out there so the session starts on it. The app writes nothing
 /// itself — /start-session creates the notes folder (ADR-001/ADR-012). Category must pass
 /// the strict token regex AND exist in config. Folder/branch are pre-flight-validated so
-/// errors surface in the form, not as a dead iTerm tab.
+/// errors surface in the form before any terminal is opened.
 #[tauri::command(async)]
 #[allow(clippy::too_many_arguments)] // tauri command: one param per form field
 fn start_session(
@@ -429,7 +394,6 @@ fn start_session(
     branch: String,
     pr_link: String,
     root: String,
-    embedded: bool,
     // "codex" or "copilot" for a session of those tools; absent means Claude Code.
     agent: Option<String>,
 ) -> Result<serde_json::Value, String> {
@@ -489,9 +453,6 @@ fn start_session(
         return Err("not a GitHub PR URL (https://github.com/owner/repo/pull/N)".into());
     }
     if agent != agents::AgentId::Claude {
-        if !embedded {
-            return Err(format!("{} sessions run in the app's terminal for now", agents::session::display_name(agent)));
-        }
         let notes_path = predicted_notes_path(&cfg, cat_def, &category, &safe_ticket, &safe_name)?;
         let dir = dir_abs.as_ref().map(|d| d.to_string_lossy().into_owned())
             .unwrap_or_else(|| category_root_dir(&cfg, cat_def));
@@ -548,7 +509,7 @@ fn start_session(
         } else {
             // `git checkout <branch> --` — the trailing `--` stops the branch from
             // being reinterpreted as a pathspec; `&&` so a failed checkout aborts
-            // (visible in iTerm) rather than starting on the wrong branch.
+            // (visible in the terminal) rather than starting on the wrong branch.
             format!("cd {} && git checkout {} -- && {}", cd, pty::shell_quote(branch), claude)
         }
     } else {
@@ -560,20 +521,16 @@ fn start_session(
         let launch_dir = category_root_dir(&cfg, cat_def);
         format!("cd {} && {}", pty::shell_quote(&launch_dir), claude)
     };
-    if embedded {
-        // Embedded: the dashboard runs `cmd` itself in an in-app pty (not iTerm), so
-        // return the command verbatim + the notes.md path the /start-session skill WILL
-        // create. The renderer keys the embedded terminal by that notesPath — which is
-        // the session's eventual sessionKey — so the card links to its terminal with no
-        // re-key, and pty_spawn's idempotency guard (keyed on it) blocks a double-client.
-        // notesPath MUST match the skill's TARGET_DIR (aoconfig.py `dir`):
-        // <category root>/<CATEGORY>/<folder>/notes.md, folder = ticket || slugify(name).
-        // slugify is byte-faithful to the skill's slug(); keep both in sync.
-        let notes_path = predicted_notes_path(&cfg, cat_def, &category, &safe_ticket, &safe_name)?;
-        return Ok(serde_json::json!({ "command": cmd, "notesPath": notes_path }));
-    }
-    terminal::launch_in_terminal(&cmd)?;
-    Ok(serde_json::json!({}))
+    // Embedded: the dashboard runs `cmd` itself in an in-app pty, so
+    // return the command verbatim + the notes.md path the /start-session skill WILL
+    // create. The renderer keys the embedded terminal by that notesPath — which is
+    // the session's eventual sessionKey — so the card links to its terminal with no
+    // re-key, and pty_spawn's idempotency guard (keyed on it) blocks a double-client.
+    // notesPath MUST match the skill's TARGET_DIR (aoconfig.py `dir`):
+    // <category root>/<CATEGORY>/<folder>/notes.md, folder = ticket || slugify(name).
+    // slugify is byte-faithful to the skill's slug(); keep both in sync.
+    let notes_path = predicted_notes_path(&cfg, cat_def, &category, &safe_ticket, &safe_name)?;
+    Ok(serde_json::json!({ "command": cmd, "notesPath": notes_path }))
 }
 
 /// Where a new session's notes.md goes: <category root>/<CATEGORY>/<folder>/notes.md,
@@ -640,66 +597,6 @@ pub(crate) fn category_root_dir(cfg: &serde_json::Value, cat_def: &serde_json::V
         }
     }
     home.to_string()
-}
-
-/// Reopen a closed/archived session: launch `claude` + the `/restart-session` skill, which
-/// reloads the session's notes into a fresh session and re-registers it as active
-/// (un-archiving it). Launcher only — the app writes nothing (ADR-001/ADR-012).
-/// Distinct from resume: `/restart-session` reloads the notes summary, not the raw transcript,
-/// so it works for sessions with no recorded sessionId (e.g. "to fill").
-/// Why a session cannot be restarted with Claude Code's `/restart-session`, or None. The
-/// skill points the notes at a new Claude Code session; on a Codex or Copilot session that
-/// left `agent:` naming the other tool while `session_id` names a Claude conversation. A
-/// collab has no terminal to restart in.
-fn restart_refusal(content: &str) -> Option<String> {
-    let fm = reader::parse_frontmatter(content);
-    if fm.contains_key("collab_mode") {
-        return Some("a collab has no terminal to restart in".into());
-    }
-    match agents::AgentId::parse(fm.get("agent").map(String::as_str)) {
-        Ok(agents::AgentId::Claude) => None,
-        Ok(a) => Some(format!("this session runs in {}: restart it from the dashboard, which opens it in the app's terminal", agents::session::display_name(a))),
-        Err(e) => Some(e),
-    }
-}
-
-#[tauri::command(async)]
-fn restore_session(slug: String, session_id: String) -> Result<(), String> {
-    // Slug is a folder name (allows '.') — validate at the boundary before it
-    // reaches the filesystem/prompt. sessionId, if present, must be a clean id.
-    if !is_safe_slug(&slug) {
-        return Err("invalid slug".into());
-    }
-    if !session_id.is_empty() && !is_valid_session_id(&session_id) {
-        return Err("invalid sessionId".into());
-    }
-    if let Some(why) = reader::notes_for_slug(&slug)
-        .and_then(|p| std::fs::read_to_string(p).ok())
-        .and_then(|c| restart_refusal(&c))
-    {
-        return Err(why);
-    }
-    // cd into the session's launch dir so /restart-session lands in the right place.
-    // Prefer the transcript's launch cwd; for closed/archived sessions (no transcript)
-    // fall back to the session's SPACE root resolved from its notes.md location — NOT
-    // $HOME, so a Work session restarts in Work. $HOME only if even that can't be found.
-    let dir = if session_id.is_empty() { None } else { reader::resolve_session_cwd(&session_id) }
-        .or_else(|| reader::resolve_slug_cwd(&slug))
-        .unwrap_or_else(|| config::home().to_string_lossy().into_owned());
-
-    let prompt = format!("/restart-session {slug}");
-    // --permission-mode auto: /restart-session writes (re-registers + checks out the
-    // branch) and the reopened session must be able to /close-session later — both bail in
-    // plan mode. Matches +New / Import / Resume.
-    let settings_arg = launch_settings_arg();
-    let cmd = format!(
-        "cd {} && claude{} --permission-mode auto{} {}",
-        pty::shell_quote(&dir),
-        pty::model_flag(),
-        settings_arg,
-        pty::shell_quote(&prompt),
-    );
-    terminal::launch_in_terminal(&cmd)
 }
 
 /// True for a project-key ticket like `ABC-123` (letter, alnum*, dash, digits).
@@ -1645,9 +1542,7 @@ pub fn run() {
             reader::preview_session,
             open_external,
             open_path,
-            open_in_terminal,
             start_session,
-            restore_session,
             onboarding::import_session_headless,
             onboarding::paths_exist,
             onboarding::needs_onboarding,
@@ -2333,20 +2228,4 @@ mod tests {
         assert!(branch_preflight(&clone, "feat/missing").is_err());
         std::fs::remove_dir_all(&tmp).ok();
     }
-
-    // /restart-session rewrites session_id with a Claude Code id; on a Codex notes that left
-    // `agent: codex` pointing at a Claude conversation, and the next Resume ran
-    // `codex resume <claude id>`.
-    #[test]
-    fn restart_from_notes_is_refused_for_another_agent_or_a_collab() {
-        use super::restart_refusal;
-        assert_eq!(restart_refusal("---\nsession_id: c4c7\n---\n"), None);
-        assert_eq!(restart_refusal("---\nagent: claude\n---\n"), None);
-        assert!(restart_refusal("---\nagent: codex\n---\n").unwrap().contains("Codex"));
-        assert!(restart_refusal("---\nagent: codx\n---\n").unwrap().contains("unknown agent"));
-        assert!(restart_refusal("---\ncollab_mode: cross-review\n---\n").unwrap().contains("collab"));
-    }
-
-
-
 }

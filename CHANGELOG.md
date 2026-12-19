@@ -9,6 +9,11 @@ and this project aims to follow [Semantic Versioning](https://semver.org/).
 > section to the version + date and start a fresh **[Unreleased]** above it.
 
 ## [Unreleased]
+### Removed
+- **Opening a session in an external terminal.** New, Resume and Restart always run in the
+  app's own terminal: the "Embedded / Terminal" toggle, the "Open in external terminal" menu
+  row and Settings' "Terminal app" are gone. A `terminalApp` key left in an older config is
+  ignored. Sessions you start outside the app are still detected and listed as before.
 
 ## [0.29.2] - 2026-12-17
 ### Changed

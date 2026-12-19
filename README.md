@@ -26,7 +26,7 @@
 
 **Run your sessions inside the app.** Each one gets its own embedded terminal, so switching
 between a dozen of them is a click instead of a hunt through terminal windows — that's the
-whole point. Opening in your own terminal is supported, but it puts the juggling back.
+whole point.
 
 **The lifecycle, in one line:**
 
@@ -72,7 +72,7 @@ Four things you shouldn't have to do twice — each one something you already wo
 - **Kanban board** — drag to reorder (insertion line), **drop a card onto another to group** them (named, collapsible), **attach notes** to a card or group, flag **urgent**, and add sessions from the board itself. Generative **column colours** (pick one seed → a harmonious set across however many columns you have), with each column tinting its own accent.
 - **In-context detail** — click any card to open a **slide-over** with the session's goal, last activity, branch, ticket and PR links, and one-click **Resume / Restart / terminal** — without leaving the view.
 - **Tickets & PRs on the card** — the ticket id and a GitHub icon sit on every card, clickable straight through to your tracker. A session can carry **several** of each (a task split across two PRs, a sub-task the session filed): the icon then shows a count and opens a picker. Editable from the app, and `/save-session` · `/close-session` keep the lists filled as the work grows.
-- **Start & resume your way** — open a **new** session or pick an existing one back up in the **built-in terminal** (in the app, xterm.js + portable-pty) *or* in **your own terminal** (iTerm / Terminal) — your choice, one toggle. Detach the built-in one into its own always-on-top window if you like.
+- **Start & resume your way** — open a **new** session or pick an existing one back up in the **built-in terminal** (in the app, xterm.js + portable-pty). Detach the built-in one into its own always-on-top window if you like.
 - **Keyboard-first** — arrows / `j` `k` to navigate (`h` `l` too, across board columns), `Enter` to launch or open the focused card, `/` to search, `1`–`3` for tabs, `←/→` to switch tabs in the list, `v` to toggle list ⇄ board, `b` for board. The six named actions — search, the three tabs, the view toggle and board — are **remappable** in Settings → Shortcuts; the navigation keys are fixed.
 - **Looks & density** — curated colour "looks" (accent + a subtle surface ambiance), a custom accent, and Detailed / Compact / Minimal card density. Dark & light themes.
 - **Lifecycle tabs** — Running · Closed · Archived, with live **search** and a **⚲ Filter** popover (category checkboxes, one control across every view).
@@ -207,7 +207,7 @@ cargo tauri build      # macOS: .app/.dmg · Linux: .deb/.AppImage — in src-ta
 ```
 
 > [!NOTE]
-> **Linux:** runs on X11 and Wayland (verified on GNOME/Wayland). One feature is macOS-only: *revealing* an existing external terminal window (there's no portable way to focus a window by tty on X11/Wayland), so that button is hidden on Linux. Opening a new terminal and the in-app embedded terminal both work.
+> **Linux:** runs on X11 and Wayland (verified on GNOME/Wayland). One feature is macOS-only: *revealing* the window of a session you started in a terminal outside the app (there's no portable way to focus a window by tty on X11/Wayland), so that button is hidden on Linux. The in-app embedded terminal works.
 
 ## Session skills
 
@@ -379,7 +379,7 @@ dims as *stale* if you've only worked outside the app, and hides entirely when n
 
 ## Customization
 
-Edit everything in the app's **Settings (⚙)** — spaces & their paths, categories & colours, knowledge-notes folders, terminal app, ticket tracker URL, themes/looks, density, keyboard shortcuts. Two stores, deliberately: anything the **skills also need** persists to `~/.config/ai-agents-orchestrator/config.json`, while what is purely how the app looks to you — theme, accent, look, density, compact chrome, shortcuts, pinned cards — stays in `localStorage`, so it never travels through the file the skills read.
+Edit everything in the app's **Settings (⚙)** — spaces & their paths, categories & colours, knowledge-notes folders, ticket tracker URL, themes/looks, density, keyboard shortcuts. Two stores, deliberately: anything the **skills also need** persists to `~/.config/ai-agents-orchestrator/config.json`, while what is purely how the app looks to you — theme, accent, look, density, compact chrome, shortcuts, pinned cards — stays in `localStorage`, so it never travels through the file the skills read.
 
 ```json
 {
