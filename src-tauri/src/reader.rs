@@ -1705,6 +1705,19 @@ pub(crate) fn session_history_info(content: &str) -> (String, Option<String>) {
     }
 }
 
+/// Does any Session-history entry carry a clock stamp at or after `since_stamp`
+/// (`YYYY-MM-DD HH:MM`, local)? Unlike a close, a checkpoint counts too: this is how
+/// Restart knows `/save-session` has written. A date-only line has no time to place, so it
+/// never counts. Zero-padded stamps compare correctly as strings.
+pub(crate) fn history_entry_since(content: &str, since_stamp: &str) -> bool {
+    let Some(history) = extract_section(content, "Session history") else { return false };
+    history
+        .lines()
+        .filter(|l| l.trim_start().starts_with('-'))
+        .filter_map(lead_date)
+        .any(|d| d.len() == 16 && d.as_str() >= since_stamp)
+}
+
 /// Extract the summary segment (last `|`-delimited field) from a Session-history line.
 /// Used to populate lastSummary in historical session cards.
 /// Returns None if the line has no `|` delimiter (or fewer than 3 fields).
@@ -2299,7 +2312,7 @@ mod tests {
         preview_ends,
         pick_pr_url, pick_resumable_sid, reopened_after_close, resolve_pr_links, root_for_notes_path,
         space_root_for_notes,
-        session_history_info, Transcript, UnmanagedRow,
+        history_entry_since, session_history_info, Transcript, UnmanagedRow,
     };
     use crate::is_valid_session_id;
     use serde_json::json;
@@ -2589,6 +2602,20 @@ mod tests {
         );
         // no history section → stale
         assert_eq!(session_history_info("## Goal\nx\n").0, "stale");
+    }
+
+    #[test]
+    fn history_entry_since_counts_checkpoints_but_not_older_or_dateless_lines() {
+        let notes = |hist: &str| format!("## Goal\nx\n\n## Session history\n{hist}\n");
+        let old = "- 2026-09-24 09:05 | session=abc | Morning wrap-up";
+        assert!(!history_entry_since(&notes(old), "2026-09-24 14:30"));
+        // A /save-session checkpoint ("(in progress)") is a save, unlike for a close.
+        let wip = "- 2026-09-24 14:31 (in progress) | session=abc | wip";
+        assert!(history_entry_since(&notes(&format!("{old}\n{wip}")), "2026-09-24 14:30"));
+        assert!(history_entry_since(&notes("- 2026-09-24 14:30 | session=abc | x"), "2026-09-24 14:30"));
+        // No time on the line → cannot be placed after the injection.
+        assert!(!history_entry_since(&notes("- 2026-09-25 | session=abc | x"), "2026-09-24 14:30"));
+        assert!(!history_entry_since("## Goal\nx\n", "2026-09-24 14:30"));
     }
 
     #[test]

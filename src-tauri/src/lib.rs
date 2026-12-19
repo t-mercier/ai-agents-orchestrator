@@ -1142,6 +1142,32 @@ fn notes_closed_since(notes_path: String, since_ms: f64) -> Result<bool, String>
     Ok(closed_since(&content, &since_stamp))
 }
 
+/// Has `/save-session` written a new Session history line since `since_ms`? Restart on a
+/// running session types `/save-session` into its terminal and polls this before it kills
+/// the pty, so the notes the fresh conversation rebuilds from are current. Any entry
+/// stamped at or after that minute counts (checkpoint or close). Read-only, confined to a
+/// notes.md under a root.
+#[tauri::command]
+fn notes_saved_since(notes_path: String, since_ms: f64) -> Result<bool, String> {
+    let abs = notes_md_under_root(&notes_path)?;
+    // History stamps have minute resolution: an entry saved earlier in the same minute
+    // would pass the stamp test, so the file must also have been written since the injection.
+    let mtime_ms = std::fs::metadata(&abs)
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|d| d.as_millis() as f64)
+        .unwrap_or(0.0);
+    if mtime_ms + 1000.0 < since_ms {
+        return Ok(false);
+    }
+    let content = std::fs::read_to_string(&abs).map_err(|e| e.to_string())?;
+    let Some(since_stamp) = local_stamp_at((since_ms / 1000.0) as i64) else {
+        return Ok(false);
+    };
+    Ok(reader::history_entry_since(&content, &since_stamp))
+}
+
 /// Is the newest Session history entry a close stamped at or after `since_stamp`
 /// (`YYYY-MM-DD HH:MM`, local)? Zero-padded stamps compare correctly as strings. A close
 /// without a time (the dashboard marker, legacy lines) cannot be placed after the
@@ -1536,6 +1562,7 @@ pub fn run() {
             set_pr_links,
             set_tickets,
             notes_closed_since,
+            notes_saved_since,
             close_session,
             wrap_session,
             prstatus::get_pr_status,
