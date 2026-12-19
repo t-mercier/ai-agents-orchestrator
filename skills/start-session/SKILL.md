@@ -44,7 +44,8 @@ or empty/partial → prompt for missing fields with `AskUserQuestion`.
 - `ROOT` — if `--root "<space>"` appears (the dashboard's +New passes it when more than one space is configured, to pick which space a category that exists in several should land under), capture `<space>` and **strip the whole `--root "<space>"` from the args** before computing NAME. The name is double-quoted and may contain spaces (`--root "My Perso"` → `ROOT=My Perso`): take everything between the quotes, not the next word. Else empty.
 - `START_IN` — if `--start-in "<dir>"` appears (the dashboard's +New passes it when the user chose a folder to start in), capture the absolute folder between the quotes and **strip the whole `--start-in "<dir>"` from the args** before computing NAME. It is where this session works, so Resume goes back there. Else empty.
 - `MODEL` — if `--model <id>` appears (the dashboard's +New passes the model the user picked for this session), capture `<id>` and **strip `--model <id>` from the args** before computing NAME. It is recorded so Restart and Resume reuse it. Else empty.
-- `NAME` — anything else (after stripping any `--pr <url>`, `--root "<space>"`, `--start-in "<dir>"` and `--model <id>`). If absent and a `TICKET` was given, ask for a short name (3–6 words).
+- `ECO` — if `--eco on` or `--eco off` appears (the dashboard's +New passes the session's Eco mode choice), capture it and **strip it from the args** before computing NAME. Else empty.
+- `NAME` — anything else (after stripping any `--pr <url>`, `--root "<space>"`, `--start-in "<dir>"` `--model <id>` and `--eco on|off`). If absent and a `TICKET` was given, ask for a short name (3–6 words).
 
 ## Step 2 — Compute slug + path
 
@@ -168,6 +169,7 @@ branch: <BRANCH or "to fill">
 pr_link: <PR_LINK or empty>
 start_in: <START_IN — omit the line when empty>
 model: <MODEL — omit the line when empty>
+eco_mode: <true if ECO is on, false if off — omit the line when ECO is empty>
 started_at: <NOW>
 ---
 

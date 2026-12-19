@@ -123,6 +123,11 @@ fn assistant_of(user: &Value) -> Value {
     json!({ "name": name, "style": style, "enabled": enabled, "pet": pet })
 }
 
+/// The global Eco mode switch, read from a derived config.
+pub(crate) fn eco_mode(cfg: &Value) -> bool {
+    cfg.get("ecoMode").and_then(Value::as_bool).unwrap_or(false)
+}
+
 /// Whether the Dock icon shows the status badge. Only an explicit false turns it off, so a
 /// config from before the setting keeps the badge.
 fn dock_status_of(user: &Value) -> bool {
@@ -273,6 +278,9 @@ fn derive(user: &Value) -> Value {
         // Empty = send no `--model`, so `claude` uses ~/.claude/settings.json. See
         // pty::model_flag: the app used to force opus[1m] and silently override it.
         "claudeModel": user.get("claudeModel").and_then(Value::as_str).unwrap_or("").trim(),
+        // Eco mode: stored only for now; a later change makes subagents use cheaper models.
+        // It never changes the main session's model. Off unless explicitly true.
+        "ecoMode": user.get("ecoMode").and_then(Value::as_bool).unwrap_or(false),
         // The agent ＋New starts with, and the model a Codex or Copilot session runs on
         // (empty = no flag, the CLI's own default). Claude's stays `claudeModel`.
         "mainAgent": main_agent_of(user),
@@ -804,6 +812,16 @@ mod tests {
         assert_eq!(derive(&c)["dockStatus"], false);
         c["dockStatus"] = json!("no");
         assert_eq!(derive(&c)["dockStatus"], true, "a non-boolean is not a choice");
+    }
+
+    #[test]
+    fn eco_mode_is_off_unless_the_config_says_true() {
+        let mut c = default_config();
+        assert_eq!(derive(&c)["ecoMode"], false);
+        c["ecoMode"] = json!(true);
+        assert_eq!(derive(&c)["ecoMode"], true);
+        c["ecoMode"] = json!("yes");
+        assert_eq!(derive(&c)["ecoMode"], false, "a non-boolean is not a choice");
     }
 
     #[test]

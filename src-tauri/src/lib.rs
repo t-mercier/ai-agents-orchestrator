@@ -241,6 +241,11 @@ fn session_model_of(model: Option<&str>) -> Result<Option<&str>, String> {
     }
 }
 
+/// ` --eco on|off` for the /start-session prompt.
+fn eco_arg(on: bool) -> &'static str {
+    if on { " --eco on" } else { " --eco off" }
+}
+
 /// ` --model <id>` for the /start-session prompt, empty for "follow Settings".
 fn model_arg(model: Option<&str>) -> String {
     model.map(|m| format!(" --model {m}")).unwrap_or_default()
@@ -389,6 +394,9 @@ fn start_session(
     agent: Option<String>,
     // A model for this session alone (Claude only); empty/absent = follow `claudeModel`.
     model: Option<String>,
+    // Eco mode for this session; absent = the global `ecoMode`. Claude only; stored in the
+    // notes (`eco_mode:`), not acted on yet.
+    eco: Option<bool>,
 ) -> Result<serde_json::Value, String> {
     let agent = agents::AgentId::parse(agent.as_deref())?;
     let cfg = config::load();
@@ -482,6 +490,7 @@ fn start_session(
     // The skill records the model in notes.md so Restart and Resume reuse it.
     let session_model = session_model_of(model.as_deref())?;
     prompt.push_str(&model_arg(session_model));
+    prompt.push_str(eco_arg(eco.unwrap_or_else(|| config::eco_mode(&cfg))));
     let model_flag = pty::model_flag_for(session_model);
     // Start NEW sessions in auto mode. /start-session must WRITE notes.md + register the
     // session in active-sessions.json — plan mode BLOCKS that (the skill aborts at its
@@ -1708,6 +1717,12 @@ mod tests {
         assert!(super::session_model_of(Some("a b; rm")).is_err());
         assert_eq!(super::model_arg(None), "");
         assert_eq!(super::model_arg(Some("sonnet")), " --model sonnet");
+    }
+
+    #[test]
+    fn eco_arg_always_states_the_choice() {
+        assert_eq!(super::eco_arg(true), " --eco on");
+        assert_eq!(super::eco_arg(false), " --eco off");
     }
 
     #[test]
