@@ -63,12 +63,14 @@ pub fn model_of_notes(path: Option<&std::path::Path>) -> Option<String> {
 }
 
 /// The variables that put an Eco session's subagents on Sonnet, as a prefix for the
-/// `claude` command line, or nothing when Eco is off. FORCE is required: without it, a
-/// model Claude names when it starts a subagent, or a `model:` in the agent's definition,
-/// wins over CLAUDE_CODE_SUBAGENT_MODEL. The session's own model is left alone.
+/// `claude` command line, or nothing when Eco is off. Only the subagents that would
+/// otherwise run on the session's model move to Sonnet: a model Claude names when it
+/// starts a subagent, or a `model:` in the agent's definition, still wins, so a Haiku
+/// subagent stays on Haiku. FORCE is left out on purpose, because it would move those
+/// up to Sonnet too. The session's own model is left alone.
 pub fn eco_env_prefix(on: bool) -> &'static str {
     if on {
-        "CLAUDE_CODE_SUBAGENT_MODEL=sonnet CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1 "
+        "CLAUDE_CODE_SUBAGENT_MODEL=sonnet "
     } else {
         ""
     }
@@ -512,10 +514,10 @@ pub fn pty_kill(state: tauri::State<PtyManager>, session_id: String) {
 #[cfg(test)]
 mod tests {
     #[test]
-    fn eco_forces_sonnet_on_subagents_and_off_adds_nothing() {
+    fn eco_puts_subagents_on_sonnet_and_off_adds_nothing() {
         assert_eq!(
             super::eco_env_prefix(true),
-            "CLAUDE_CODE_SUBAGENT_MODEL=sonnet CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1 "
+            "CLAUDE_CODE_SUBAGENT_MODEL=sonnet "
         );
         assert_eq!(super::eco_env_prefix(false), "");
     }

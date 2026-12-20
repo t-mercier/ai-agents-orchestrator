@@ -10,6 +10,13 @@ and this project aims to follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.32.1] - 2026-12-20
+### Fixed
+- **Eco mode no longer moves Haiku subagents up to Sonnet.** Only the subagents that
+  would run on your session's model now switch to Sonnet; a subagent Claude starts on
+  Haiku stays on Haiku. The hint now says when Eco saves usage: when your session runs
+  on Opus or Fable.
+
 ## [0.32.0] - 2026-12-20
 ### Added
 - **Eco mode.** Turn it on in Settings for every new session, or per session in New

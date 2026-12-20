@@ -103,7 +103,7 @@
 
       <!-- Eco mode for this session: defaults to the Settings value, greyed for non-Claude
            agents. Filled and toggled in app.js. -->
-      <label class="modal-field inline-field" id="ns-eco-field" title="Eco mode: your session keeps the model you chose, and the subagents it starts run on Sonnet. Your usage lasts longer.">
+      <label class="modal-field inline-field" id="ns-eco-field" title="Eco mode: your session keeps the model you chose. Subagents that would run on that model run on Sonnet instead, which saves usage when your session runs on Opus or Fable.">
         <span>Eco mode</span>
         <input id="ns-eco" type="checkbox">
       </label>
@@ -372,7 +372,7 @@
                 <span>Eco mode</span>
                 <input id="set-eco" type="checkbox">
               </label>
-              <p class="modal-hint">Eco mode: your session keeps the model you chose, and the subagents it starts run on Sonnet. Your usage lasts longer.</p>
+              <p class="modal-hint">Eco mode: your session keeps the model you chose. Subagents that would run on that model run on Sonnet instead, which saves usage when your session runs on Opus or Fable.</p>
               <label class="modal-field inline-field">
                 <span>Codex</span>
                 <select id="set-codex-model-pick"></select>
