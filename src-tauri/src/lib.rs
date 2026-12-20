@@ -239,6 +239,26 @@ pub(crate) fn start_in_flag(dir: Option<&std::path::Path>) -> String {
     }
 }
 
+/// The model a form asks for, trimmed; None for "follow Settings". Refuses a name that is
+/// not a model name, since it rides the command line and the skill prompt.
+fn session_model_of(model: Option<&str>) -> Result<Option<&str>, String> {
+    match model.map(str::trim).filter(|m| !m.is_empty()) {
+        None => Ok(None),
+        Some(m) if advisors::valid_model(m) => Ok(Some(m)),
+        Some(m) => Err(format!("not a model name: {m}")),
+    }
+}
+
+/// ` --eco on|off` for the /start-session prompt.
+fn eco_arg(on: bool) -> &'static str {
+    if on { " --eco on" } else { " --eco off" }
+}
+
+/// ` --model <id>` for the /start-session prompt, empty for "follow Settings".
+fn model_arg(model: Option<&str>) -> String {
+    model.map(|m| format!(" --model {m}")).unwrap_or_default()
+}
+
 pub(crate) fn root_flag(want_root: &str) -> String {
     if want_root.is_empty() {
         String::new()
@@ -380,6 +400,11 @@ fn start_session(
     root: String,
     // "codex" or "copilot" for a session of those tools; absent means Claude Code.
     agent: Option<String>,
+    // A model for this session alone (Claude only); empty/absent = follow `claudeModel`.
+    model: Option<String>,
+    // Eco mode for this session; absent = the global `ecoMode`. Claude only; stored in the
+    // notes (`eco_mode:`), not acted on yet.
+    eco: Option<bool>,
 ) -> Result<serde_json::Value, String> {
     let agent = agents::AgentId::parse(agent.as_deref())?;
     let cfg = config::load();
@@ -469,7 +494,11 @@ fn start_session(
     // a category that exists in several spaces. Validated above, double-quoted here.
     prompt.push_str(&root_flag(want_root));
     prompt.push_str(&start_in_flag(dir_abs.as_deref()));
-    let model_flag = pty::model_flag();
+    // The skill records the model in notes.md so Restart and Resume reuse it.
+    let session_model = session_model_of(model.as_deref())?;
+    prompt.push_str(&model_arg(session_model));
+    prompt.push_str(eco_arg(eco.unwrap_or_else(|| config::eco_mode(&cfg))));
+    let model_flag = pty::model_flag_for(session_model);
     // Start NEW sessions in auto mode. /ao:start-session must WRITE notes.md + register the
     // session in active-sessions.json — plan mode BLOCKS that (the skill aborts at its
     // mode check), so a +New in plan mode silently does nothing. `--permission-mode auto`
@@ -1704,6 +1733,23 @@ mod tests {
         assert_eq!(start_in_flag(None), "");
         assert_eq!(start_in_flag(Some(std::path::Path::new("/Users/me/code/nav sdk"))), " --start-in \"/Users/me/code/nav sdk\"");
         assert_eq!(start_in_flag(Some(std::path::Path::new("/Users/me/a\"b"))), "");
+    }
+
+    #[test]
+    fn session_model_is_trimmed_validated_and_passed_to_the_skill() {
+        assert_eq!(super::session_model_of(None), Ok(None));
+        assert_eq!(super::session_model_of(Some("  ")), Ok(None));
+        assert_eq!(super::session_model_of(Some(" opus[1m] ")), Ok(Some("opus[1m]")));
+        assert!(super::session_model_of(Some("--evil")).is_err());
+        assert!(super::session_model_of(Some("a b; rm")).is_err());
+        assert_eq!(super::model_arg(None), "");
+        assert_eq!(super::model_arg(Some("sonnet")), " --model sonnet");
+    }
+
+    #[test]
+    fn eco_arg_always_states_the_choice() {
+        assert_eq!(super::eco_arg(true), " --eco on");
+        assert_eq!(super::eco_arg(false), " --eco off");
     }
 
     #[test]

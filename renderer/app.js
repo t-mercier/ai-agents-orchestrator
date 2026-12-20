@@ -1080,13 +1080,55 @@ function describeAgent() {
     ? `Starts <code>${a}</code> in the app's terminal. The app writes the session's <code>notes.md</code>, and ${name} is asked to keep it current.`
     : NS_INTRO_CLAUDE
 }
-document.getElementById('ns-agent')?.addEventListener('change', describeAgent)
+// The model picker of +New: the Settings list, with "" meaning "follow Settings" (labelled
+// with what that is today). Greyed for Codex and Copilot, whose model Settings sets.
+function fillNsModel() {
+  const sel = document.getElementById('ns-model')
+  if (!sel || !window.CLAUDE_MODELS) return
+  const global = (window.CSM_CONFIG || {}).claudeModel || ''
+  const known = window.CLAUDE_MODELS.find(([v]) => v === global)
+  sel.textContent = ''
+  for (const [v, label] of window.CLAUDE_MODELS) {
+    const o = document.createElement('option')
+    o.value = v
+    o.textContent = v === ''
+      ? (global ? `Settings default (${known ? known[1] : global})` : 'Follow my Claude Code setting')
+      : label
+    sel.appendChild(o)
+  }
+  sel.value = ''
+}
+function syncNsModel() {
+  const sel = document.getElementById('ns-model')
+  const agentSel = document.getElementById('ns-agent')
+  if (!sel) return
+  const a = agentSel && !document.getElementById('ns-agent-field').hidden ? agentSel.value : 'claude'
+  sel.disabled = a !== 'claude'
+  if (a !== 'claude') sel.value = ''
+  sel.closest('.modal-field').classList.toggle('disabled', a !== 'claude')
+  syncNsEco(a === 'claude')
+}
+// Eco mode box: starts at the Settings value, remembers the person's pick while the agent
+// changes, and is unchecked and greyed for agents other than Claude.
+function syncNsEco(claude) {
+  const box = document.getElementById('ns-eco')
+  if (!box) return
+  box.disabled = !claude
+  box.checked = claude && box.dataset.want === '1'
+  box.closest('.modal-field').classList.toggle('disabled', !claude)
+}
+document.getElementById('ns-eco')?.addEventListener('change', (e) => { e.target.dataset.want = e.target.checked ? '1' : '0' })
+document.getElementById('ns-agent')?.addEventListener('change', () => { describeAgent(); syncNsModel() })
 
 let agentChoiceReady = Promise.resolve()
 // Opens the +New dialog, empty. With `category`, that category is preselected (in the
 // first space that has it); nothing starts until the person fills the dialog and confirms.
 function openNewSession(category) {
-  agentChoiceReady = fillAgentChoice()
+  agentChoiceReady = fillAgentChoice().then(syncNsModel)
+  fillNsModel()
+  const ecoBox = document.getElementById('ns-eco')
+  if (ecoBox) ecoBox.dataset.want = (window.CSM_CONFIG || {}).ecoMode === true ? '1' : '0'
+  syncNsModel()
   for (const id of ['ns-name', 'ns-ticket', 'ns-startin', 'ns-branch', 'ns-pr']) {
     document.getElementById(id).value = ''
   }
@@ -1154,7 +1196,11 @@ document.getElementById('new-session-form').addEventListener('submit', async (e)
   }
   const agentSel = document.getElementById('ns-agent')
   const agent = agentSel && !document.getElementById('ns-agent-field').hidden ? agentSel.value : 'claude'
-  const res = await launchNewSession({ category, name, ticket, startIn, branch, prLink, root, agent })
+  const modelSel = document.getElementById('ns-model')
+  const model = agent === 'claude' && modelSel ? modelSel.value : ''
+  const ecoBox = document.getElementById('ns-eco')
+  const eco = agent === 'claude' && ecoBox ? ecoBox.checked : undefined
+  const res = await launchNewSession({ category, name, ticket, startIn, branch, prLink, root, agent, model, eco })
   if (!res || !res.ok) {
     showNsError('Could not start: ' + ((res && res.error) || 'unknown error'))
     return
@@ -1164,8 +1210,8 @@ document.getElementById('new-session-form').addEventListener('submit', async (e)
 
 // Starts a session and opens its terminal in the app. Shared by +New and by
 // Brutus's Start button, so both go through the same backend checks.
-async function launchNewSession({ category, name, ticket, startIn, branch, prLink, root, agent }) {
-  const res = await window.api.startSession({ category, name, ticket, startIn, branch, prLink, root, agent: agent === 'claude' ? null : agent })
+async function launchNewSession({ category, name, ticket, startIn, branch, prLink, root, agent, model, eco }) {
+  const res = await window.api.startSession({ category, name, ticket, startIn, branch, prLink, root, agent: agent === 'claude' ? null : agent, model, eco })
   if (!res || !res.ok) return res
   if (res.command && res.notesPath && window.openTerminalPane) {
     // Run it in the embedded terminal, keyed by the notesPath the skill WILL create — which
