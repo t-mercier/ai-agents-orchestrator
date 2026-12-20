@@ -809,7 +809,7 @@ def with_invitees(text, invitees, notes_path):
     body = None
     if invitees:
         names = "\n".join(f"- {i['label']} (`{i['id']}`)" for i in invitees)
-        guide = f"python3 ~/.claude/skills/lib/ao_ask.py guide --session {_shq(notes_path)}"
+        guide = f"python3 {_shq(os.path.abspath(__file__))} guide --session {_shq(notes_path)}"
         body = ("Other models are invited to read this session and advise its agent. To consult them, run:\n\n"
                 f"`{guide}`\n\n{names}")
     marker = "\n## Other models\n"

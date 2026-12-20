@@ -2,7 +2,7 @@
 """PostToolUse hook: attach a pull request to the session's notes.md the moment it exists.
 
 The dashboard reads a session's pull requests from the `pr_link:` / `pr_links:`
-frontmatter of its notes.md, and only /start-session, /save-session and /close-session
+frontmatter of its notes.md, and only /ao:start-session, /ao:save-session and /ao:close-session
 ever write those keys. A PR opened mid-session therefore stays invisible until the next
 checkpoint — the session shows no PR at all, which is exactly when the link matters.
 

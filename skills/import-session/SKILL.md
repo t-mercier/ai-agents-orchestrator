@@ -5,14 +5,14 @@ description: >-
   a notes.md under a category's configured folder and registers the session in
   ~/.claude/active-sessions.json, so the dashboard tracks it like a /start-ed one.
   Meant to run right after `claude --resume <id>` — which is what the dashboard's
-  first-run setup does for each session you tick. Unlike /start-session it does NOT create
+  first-run setup does for each session you tick. Unlike /ao:start-session it does NOT create
   a fresh notes folder or touch git — it binds the session you're already in.
-  Trigger on "/import-session", "/import-session FEAT name".
+  Trigger on "/ao:import-session", "/ao:import-session FEAT name".
 allowed-tools: Bash Read Write AskUserQuestion
 argument-hint: "<CATEGORY> [name]"
 ---
 
-# /import-session — adopt the current session
+# /ao:import-session — adopt the current session
 
 Binds the session you're in (typically just `--resume`d) to a `notes.md` under a
 category folder + registers it, so it shows up managed in the dashboard. Categories
@@ -23,7 +23,7 @@ and their folders come from your config — edit them in Settings, not here.
 If plan mode is active (a `Plan mode is active` system reminder is present): stop and print:
 
 > ⚠️ Plan mode is active — this skill writes files and will be blocked.
-> Switch to auto mode, then re-run `/import-session`.
+> Switch to auto mode, then re-run `/ao:import-session`.
 
 ## Step 1 — Parse arguments + validate category
 
@@ -31,7 +31,7 @@ Read `$ARGUMENTS`. Form: `<CATEGORY> [name] [--root "<space>"]`.
 
 - `CATEGORY` — match it case-insensitively against the configured categories, then keep the configured spelling (a `bugs` category stays `bugs`; never uppercase it):
   ```bash
-  python3 ~/.claude/skills/lib/aoconfig.py categories
+  python3 ${CLAUDE_PLUGIN_ROOT}/skills/lib/aoconfig.py categories
   ```
   If the list is **empty**, stop and print:
   > No categories configured. Add one in the app's **Settings** (or via **＋New**) first — a session needs a category folder to live under.
@@ -76,11 +76,11 @@ FOLDER=$(slug "$NAME")
 [ -z "$FOLDER" ] && FOLDER="imported-$(echo "$SESSION_ID" | cut -c1-8)"
 # A chosen space (ROOT, from the dashboard) disambiguates a category present under
 # several spaces; empty ROOT → aoconfig uses the category's own root.
-TARGET_DIR=$(python3 ~/.claude/skills/lib/aoconfig.py dir "$CATEGORY" "$FOLDER" ${ROOT:+"$ROOT"})
+TARGET_DIR=$(python3 ${CLAUDE_PLUGIN_ROOT}/skills/lib/aoconfig.py dir "$CATEGORY" "$FOLDER" ${ROOT:+"$ROOT"})
 NOTES_PATH="$TARGET_DIR/notes.md"
 ```
 
-If `notes.md` already exists at `$NOTES_PATH`, abort: "Already managed at `$NOTES_PATH` — use `/restart-session $FOLDER` to reopen." Do NOT overwrite.
+If `notes.md` already exists at `$NOTES_PATH`, abort: "Already managed at `$NOTES_PATH` — use `/ao:restart-session $FOLDER` to reopen." Do NOT overwrite.
 
 ## Step 3.5 — Collision guard (NEVER hijack an active session)
 
@@ -88,7 +88,7 @@ Step 6 binds **this terminal's** `SESSION_ID` to `$NOTES_PATH`. Step 3 only chec
 TARGET folder; this checks the other direction — whether this terminal is already the active
 session for *different* work. If it is, registering would silently re-point the id and
 **detach that session** from the active list (its `notes.md` survives on disk, but it
-disappears from the dashboard and from `/list-sessions`). Same guard as `/start-session`
+disappears from the dashboard and from `/list-sessions`). Same guard as `/ao:start-session`
 Step 4.5.
 
 ```bash
@@ -106,10 +106,10 @@ PY
 )
 ```
 
-- **`$EXISTING` empty** → unmanaged terminal, which is what `/import-session` is for: proceed normally through Steps 4–7.
+- **`$EXISTING` empty** → unmanaged terminal, which is what `/ao:import-session` is for: proceed normally through Steps 4–7.
 - **`$EXISTING` non-empty** → there is nothing to adopt: this terminal is ALREADY managed as `$EXISTING`. Do NOT silently proceed. Use `AskUserQuestion`:
-  - **Keep the existing binding (default, recommended)** — **stop here and write nothing**: skip Steps 4–7 (no notes.md, no `active-sessions.json` write). Print that this terminal is already managed as `$EXISTING`; to reopen a *different* workspace here, `/restart-session <slug>` is the right command.
-  - **Re-bind this terminal to the new workspace (only if the current work is truly done)** — proceed normally through Steps 4–7; the old binding detaches (its `notes.md` stays on disk, reopen it later with `/restart-session`).
+  - **Keep the existing binding (default, recommended)** — **stop here and write nothing**: skip Steps 4–7 (no notes.md, no `active-sessions.json` write). Print that this terminal is already managed as `$EXISTING`; to reopen a *different* workspace here, `/ao:restart-session <slug>` is the right command.
+  - **Re-bind this terminal to the new workspace (only if the current work is truly done)** — proceed normally through Steps 4–7; the old binding detaches (its `notes.md` stays on disk, reopen it later with `/ao:restart-session`).
 
 ## Step 4 — Resolve branch
 
@@ -165,9 +165,9 @@ started_at: <NOW>
 
 > The `(in progress)` marker matters: an imported session is **open work**, not closed.
 > A history line with `session=` but no `(in progress)` reads as a completed
-> `/close-session` to the dashboard (reader.rs `is_wrapped_up`), so without it a freshly
+> `/ao:close-session` to the dashboard (reader.rs `is_wrapped_up`), so without it a freshly
 > imported session whose terminal is closed same-day would wrongly show under **Closed**
-> instead of Running/stale. `/close-session` later appends a line WITHOUT the marker to
+> instead of Running/stale. `/ao:close-session` later appends a line WITHOUT the marker to
 > file it under Closed.
 
 ## Step 6 — Register in active-sessions.json
@@ -199,4 +199,4 @@ PY
 
 Print a short confirmation: imported `<NAME>` into `<CATEGORY>`, notes at `$NOTES_PATH`,
 registered. Remind the user the dashboard picks it up on its next 5-second poll (it's
-live now → **Running**), and that `/close-session` will file it under Closed when they're done.
+live now → **Running**), and that `/ao:close-session` will file it under Closed when they're done.

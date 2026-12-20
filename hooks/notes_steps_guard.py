@@ -2,8 +2,8 @@
 """PostToolUse hook: keep a session's Next steps a short queue, whoever writes it.
 
 The dashboard shows a session's `## Next steps` on its card and in its panel, and Brutus
-reads them to remind the person what is theirs. /save-session, /close-session and
-/wrap-session all say: at most 7 open steps, one line of at most 100 characters each, a
+reads them to remind the person what is theirs. /ao:save-session, /ao:close-session and
+/ao:wrap-session all say: at most 7 open steps, one line of at most 100 characters each, a
 finished step deleted rather than ticked. Those words are advice, and an agent editing
 notes.md mid-session never reads them: across 155 sessions, 148 of 364 open steps ran
 past 100 characters (one to 1,128) and a list reached 29 steps.

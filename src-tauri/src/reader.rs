@@ -183,10 +183,10 @@ struct Transcript {
     launch_cwd: Option<String>,
     // Whether the transcript .jsonl was actually found+read. A closed/archived
     // session whose transcript was deleted/rotated CANNOT be `--resume`d (the
-    // conversation no longer exists anywhere) — only `/restart-session`ed from notes.
+    // conversation no longer exists anywhere) — only `/ao:restart-session`ed from notes.
     found: bool,
     // Last-modified time of the transcript file — used to detect a session that was
-    // reopened (resumed) and worked on after its last /close-session (transcript touched on a
+    // reopened (resumed) and worked on after its last /ao:close-session (transcript touched on a
     // later day) → reclassify closed → stale.
     mtime: Option<SystemTime>,
     // Set when Claude Code moved this conversation into another one (its last line is
@@ -409,7 +409,7 @@ fn fold_lines(t: &mut Transcript, content: &str) {
 }
 
 /// The directory `claude` was launched from for a session — what `--resume` and
-/// `/restart-session` must cd into (Claude Code keys resume by launch dir). Mirrors the
+/// `/ao:restart-session` must cd into (Claude Code keys resume by launch dir). Mirrors the
 /// Electron resolveSessionCwd (which returned the transcript's first cwd).
 pub fn resolve_session_cwd(sid: &str) -> Option<String> {
     if !is_valid_session_id(sid) {
@@ -518,7 +518,7 @@ fn discover_meta_lines<I: Iterator<Item = String>>(lines: I) -> (Option<String>,
                 _ => Vec::new(),
             };
             // A command in the first turn means the session was OPENED by a skill — which
-            // is true of every `/start-session` as much as of a headless `/sync-refs` run.
+            // is true of every `/ao:start-session` as much as of a headless `/ao:sync-refs` run.
             // It is not on its own a reason to hide it; what separates an automation run
             // from a session is whether a person went on to type in it, which the title
             // below answers. Remember it and decide at the end.
@@ -543,7 +543,7 @@ fn discover_meta_lines<I: Iterator<Item = String>>(lines: I) -> (Option<String>,
         }
     }
     // A skill-opened transcript with no human prompt in it is an automation run — the Sync
-    // button's `/sync-refs`, a scheduled job. One WITH a prompt is a session someone worked
+    // button's `/ao:sync-refs`, a scheduled job. One WITH a prompt is a session someone worked
     // in, whatever command opened it.
     if opened_by_command && title.is_none() {
         skip = true;
@@ -909,7 +909,7 @@ fn follow_continued(sid: &str, next_of: impl Fn(&str) -> Option<String>) -> Stri
 /// Codex 0.158.0 and Copilot 1.0.89 — so a session still without one is waiting, not working.
 const FIRST_WRITE: std::time::Duration = std::time::Duration::from_secs(10);
 
-/// A live Claude Code session whose notes it has itself closed: `/close-session` run in the
+/// A live Claude Code session whose notes it has itself closed: `/ao:close-session` run in the
 /// session (an agent told "close when you are done" does that) writes the close line, and
 /// the process lives on, so the card would stay in Running. True only when the newest
 /// Session history entry is a close stamped (`YYYY-MM-DD HH:MM`) at or after the process
@@ -1125,7 +1125,7 @@ fn sessions_now(pty: &crate::pty::PtyManager) -> Vec<Value> {
         let name_str = data.get("name").and_then(Value::as_str).unwrap_or("");
         let (pr_link, pr_links) =
             link_fields(resolve_pr_links(pr_links_fm, category, &tr.pr_urls, name_str));
-        // Tickets: the registry's ticket is the primary (it's what /start-session
+        // Tickets: the registry's ticket is the primary (it's what /ao:start-session
         // registered and what the session was renamed with), then any extras the
         // notes.md declares — a task that grew a sub-task gets both.
         let registry_ticket = entry_meta
@@ -1161,7 +1161,7 @@ fn sessions_now(pty: &crate::pty::PtyManager) -> Vec<Value> {
             active_mtime.and_then(|m| m.elapsed().ok()).is_some_and(|e| e.as_secs() < 10);
         let status = if status_raw == "idle" && recently_active { "busy" } else { status_raw };
 
-        // Closed by /close-session from inside the session: end the process, so the close
+        // Closed by /ao:close-session from inside the session: end the process, so the close
         // is one (the terminal ends and the card moves to Closed). The dashboard's own
         // Close button does this itself.
         if let (Some(np), Some(started)) = (notes_path.as_deref(), data.get("startedAt").and_then(Value::as_f64)) {
@@ -1180,7 +1180,7 @@ fn sessions_now(pty: &crate::pty::PtyManager) -> Vec<Value> {
 
         out.push(json!({
             "sessionId": sid,
-            // Prefer the registered name (active-sessions.json, set by /start-session's
+            // Prefer the registered name (active-sessions.json, set by /ao:start-session's
             // rename) — same source as category/ticket below. Claude Code often leaves the
             // pidfile `name` empty, which showed managed sessions as "unnamed". Fall back to
             // the pidfile title for unmanaged live sessions.
@@ -1267,7 +1267,7 @@ fn notes_records_session(content: &str, sid: &str) -> bool {
 }
 
 /// A real Claude session id (UUID-ish: hex + hyphens, ≥32 chars). Filters out
-/// `/start-session` placeholders like `to fill (open the parallel session, …)`.
+/// `/ao:start-session` placeholders like `to fill (open the parallel session, …)`.
 pub(crate) fn is_resumable_sid(s: &str) -> bool {
     s.len() >= 32 && s.contains('-') && s.bytes().all(|b| b.is_ascii_hexdigit() || b == b'-')
 }
@@ -1276,7 +1276,7 @@ pub(crate) fn is_resumable_sid(s: &str) -> bool {
 /// conversation is still on disk, else the newest id registered to that notes.md whose
 /// conversation is.
 ///
-/// Both halves matter. A `/start-session` stub leaves `session_id` as a "to fill (…)"
+/// Both halves matter. A `/ao:start-session` stub leaves `session_id` as a "to fill (…)"
 /// placeholder — that is the case `is_resumable_sid` was written for. But an id can also
 /// be well-formed and DEAD: its transcript deleted, or the frontmatter hand-edited or
 /// copied from another session. Gating the fallback on shape alone let such an id shadow
@@ -1635,15 +1635,15 @@ fn date_to_days(s: &str) -> Option<i64> {
 }
 
 /// True when a session filed as closed was reopened (resumed) and worked on without a
-/// fresh `/close-session`. Two independent signals, either one enough:
+/// fresh `/ao:close-session`. Two independent signals, either one enough:
 ///
 /// **(a) The transcript kept growing after the notes were last written.** Both are
 /// filesystem instants off the same clock, which is the entire point — no timezone
-/// conversion is involved, so none can be wrong. `/close-session` writes notes.md as it
+/// conversion is involved, so none can be wrong. `/ao:close-session` writes notes.md as it
 /// closes, so a transcript still growing well after that is work done since.
 ///
 /// **(b) The old day-granularity rule, kept as a floor.** `close_date` is a LOCAL calendar
-/// day (`/close-session` stamps `date +%Y-%m-%d`) while `tr.mtime` is a UTC instant, and
+/// day (`/ao:close-session` stamps `date +%Y-%m-%d`) while `tr.mtime` is a UTC instant, and
 /// bucketing one into the other is off by up to a day at the boundary: in a
 /// negative-UTC-offset zone an evening close writes today's local date while the UTC mtime
 /// has already rolled to tomorrow, so a plain `mtime_day > close_day` fired the moment a
@@ -1656,7 +1656,7 @@ fn date_to_days(s: &str) -> Option<i64> {
 /// same day sat in **Closed** all afternoon, out of the group its owner had put it in, with
 /// nothing she could do but wait two days. (a) fixes that without loosening (b).
 ///
-/// The margin on (a) covers the close turn itself: `/close-session` writes notes.md
+/// The margin on (a) covers the close turn itself: `/ao:close-session` writes notes.md
 /// mid-turn and the transcript keeps growing for the rest of it — the tool result, the
 /// closing message, whatever the user types before quitting. Thirty minutes swallows that
 /// and still beats the old rule by two orders of magnitude.
@@ -1709,8 +1709,8 @@ fn lead_date(line: &str) -> Option<String> {
 
 /// Work-lifecycle status from the `## Session history` section + the relevant date:
 /// - `archived`: an ARCHIVED line.
-/// - `closed`: wrapped up via `/close-session` — the LAST entry is a completed line (`/save-session`
-///   marks its entries `(in progress)`, `/close-session` does not).
+/// - `closed`: wrapped up via `/ao:close-session` — the LAST entry is a completed line (`/ao:save-session`
+///   marks its entries `(in progress)`, `/ao:close-session` does not).
 /// - `stale`: open work whose terminal is gone — last entry still `(in progress)`, or
 ///   the section is empty/absent (never saved/closed). These belong in the Running
 ///   tab, not Closed.
@@ -1724,7 +1724,7 @@ pub(crate) fn session_history_info(content: &str) -> (String, Option<String>) {
         return ("stale".into(), None);
     }
     // A genuine archive is the pipe-delimited `| ARCHIVED |` token that
-    // /archive-session writes — NOT the word "archived" appearing in summary prose
+    // /ao:archive-session writes — NOT the word "archived" appearing in summary prose
     // (the dashboard's own project notes discuss archiving constantly, which used to
     // false-positive the whole session as Archived).
     if let Some(a) = lines.iter().find(|l| l.split('|').any(|seg| seg.trim() == "ARCHIVED")) {
@@ -1769,7 +1769,7 @@ fn extract_history_summary(line: &str) -> Option<String> {
 /// `session_history_info` picks for the state). `None` when no history line carries a
 /// summary yet — callers then show NO summary at all (never raw transcript output). This
 /// is what a session's card/detail shows as its one-line "what was done", written by
-/// `/save-session` (in-progress) and `/close-session`.
+/// `/ao:save-session` (in-progress) and `/ao:close-session`.
 fn last_history_summary(content: &str) -> Option<String> {
     let hist = extract_section(content, "Session history")?;
     let lines: Vec<&str> = hist.lines().filter(|l| l.trim_start().starts_with('-')).collect();
@@ -1815,24 +1815,24 @@ fn clean_markdown_block(text: &str) -> String {
     result.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-/// Does a `## Session history` line mark a wrap-up (`/close-session`)?
+/// Does a `## Session history` line mark a wrap-up (`/ao:close-session`)?
 ///
-/// `/close-session` stamps a summary entry tagged `… | session=<id> | …` with NO in-progress
-/// marker. `/save-session` writes the same shape but flagged `(in progress)` (still open), and
-/// `/start-session` writes a bootstrap line without `session=` — both stay `stale`. Older
-/// `/close-session` output used a `HH:MM → HH:MM` (or `?? → HH:MM`) time range instead of the
+/// `/ao:close-session` stamps a summary entry tagged `… | session=<id> | …` with NO in-progress
+/// marker. `/ao:save-session` writes the same shape but flagged `(in progress)` (still open), and
+/// `/ao:start-session` writes a bootstrap line without `session=` — both stay `stale`. Older
+/// `/ao:close-session` output used a `HH:MM → HH:MM` (or `?? → HH:MM`) time range instead of the
 /// `session=` tag; still honoured for back-compat. (A `→` buried in a free-text summary
 /// like "ADR 0028→0026" isn't preceded by HH:MM, so it doesn't false-positive.)
 fn is_wrapped_up(line: &str) -> bool {
-    // `/save-session` checkpoints are explicitly mid-session — never a close.
+    // `/ao:save-session` checkpoints are explicitly mid-session — never a close.
     if line.contains("(in progress)") {
         return false;
     }
-    // Current `/close-session` format: a summary entry carrying `session=<id>`.
+    // Current `/ao:close-session` format: a summary entry carrying `session=<id>`.
     if line.contains("session=") {
         return true;
     }
-    // Legacy `/close-session` format: a "HH:MM → HH:MM" (or "?? → HH:MM") time range.
+    // Legacy `/ao:close-session` format: a "HH:MM → HH:MM" (or "?? → HH:MM") time range.
     // Require the arrow to sit BETWEEN two clock tokens — left ends with HH:MM (or the
     // `??` placeholder), AND right STARTS with HH:MM. Checking only the left side let a
     // free-text line like "… 14:30 → discuss next steps" false-positive as a close.
@@ -1911,7 +1911,7 @@ fn scan_historical() -> Vec<Value> {
             let notes_path = notes.to_string_lossy().into_owned();
             // Effective resumable id: the frontmatter session_id when its conversation is
             // still on disk, else the latest id registered to this notes.md in
-            // active-sessions.json. Both halves matter — a /start-session stub leaves
+            // active-sessions.json. Both halves matter — a /ao:start-session stub leaves
             // session_id as a "to fill (…)" placeholder, and an id can also be well-formed
             // but DEAD (its transcript deleted, or a hand-edited/copied frontmatter).
             // Gating the fallback on shape alone let a dead-but-well-formed id shadow the
@@ -2407,8 +2407,8 @@ mod tests {
     #[test]
     fn is_resumable_sid_accepts_uuid_rejects_placeholder() {
         assert!(is_resumable_sid("b59fd8e8-fe1e-4ac5-bf6d-9a242a7f900f"));
-        // /start-session "to fill (…)" stub is not a resumable id → UI offers Restart only.
-        assert!(!is_resumable_sid("to fill (open the parallel session, then /restart-session X)"));
+        // /ao:start-session "to fill (…)" stub is not a resumable id → UI offers Restart only.
+        assert!(!is_resumable_sid("to fill (open the parallel session, then /ao:restart-session X)"));
         assert!(!is_resumable_sid(""));
         assert!(!is_resumable_sid("short"));
     }
@@ -2433,7 +2433,7 @@ mod tests {
             Some(live.to_string())
         );
 
-        // The /start-session placeholder case the fallback was originally written for.
+        // The /ao:start-session placeholder case the fallback was originally written for.
         assert_eq!(
             pick_resumable_sid(Some("to fill (open the parallel session)"), alive, || Some(
                 live.to_string()
@@ -2615,28 +2615,28 @@ mod tests {
             let content = format!("## Goal\nx\n\n## Session history\n{hist}\n");
             session_history_info(&content).0
         };
-        // /close-session — current format: `… | session=<id> | summary`, no (in progress)
+        // /ao:close-session — current format: `… | session=<id> | summary`, no (in progress)
         assert_eq!(
             status("- 2026-06-19 21:11 | session=abc | transcript=/p.jsonl | Merged the fix"),
             "closed"
         );
-        // /save-session checkpoint — same shape but explicitly mid-session
+        // /ao:save-session checkpoint — same shape but explicitly mid-session
         assert_eq!(
             status("- 2026-06-19 19:22 (in progress) | session=abc | transcript=/p.jsonl | Triaged"),
             "stale"
         );
-        // /start-session bootstrap — no session= marker
+        // /ao:start-session bootstrap — no session= marker
         assert_eq!(status("- 2026-06-18 16:53 — session started (BUG | slug | TICKET)."), "stale");
-        // legacy /close-session — leading "HH:MM → HH:MM" time range
+        // legacy /ao:close-session — leading "HH:MM → HH:MM" time range
         assert_eq!(status("- 2026-06-10 | 09:00 → 11:30 | wrapped up"), "closed");
-        // a /save-session AFTER a close (reopened, last line in progress) → stale
+        // a /ao:save-session AFTER a close (reopened, last line in progress) → stale
         assert_eq!(
             status("- 2026-06-18 | session=abc | closed it\n- 2026-06-19 (in progress) | session=abc | back at it"),
             "stale"
         );
         // the genuine "| ARCHIVED |" marker wins regardless of position
         assert_eq!(
-            status("- 2026-06-19 | session=abc | done\n- 2026-06-20 | ARCHIVED | archived via /archive-session"),
+            status("- 2026-06-19 | session=abc | done\n- 2026-06-20 | ARCHIVED | archived via /ao:archive-session"),
             "archived"
         );
         // the WORD "archived" in summary prose must NOT classify the session as archived
@@ -2700,18 +2700,18 @@ mod tests {
         assert_eq!(cwd.as_deref(), Some("/Users/dev/proj")); // FIRST cwd (launch dir)
         assert!(!skip); // a plain session (no command markup) is kept
         // A skill-opened transcript with NOTHING a person typed is an automation run — the
-        // Sync button's /sync-refs, a scheduled job. Skipped.
+        // Sync button's /ao:sync-refs, a scheduled job. Skipped.
         let auto = vec![
-            r#"{"type":"user","message":{"content":"<command-name>/sync-refs</command-name>\n<command-args></command-args>"}}"#.to_string(),
+            r#"{"type":"user","message":{"content":"<command-name>/ao:sync-refs</command-name>\n<command-args></command-args>"}}"#.to_string(),
             r#"{"type":"user","message":{"content":"Base directory for this skill is /x"}}"#.to_string(),
             r#"{"type":"assistant","message":{"content":[{"type":"text","text":"synced"}]}}"#.to_string(),
         ];
         assert!(discover_meta_lines(auto.into_iter()).2);
         // The SAME opening with a prompt someone typed is a session they worked in, and must
-        // be importable. Every /start-session opens this way; hiding it on the command alone
+        // be importable. Every /ao:start-session opens this way; hiding it on the command alone
         // buried two real sessions on a 123-transcript store.
         let worked_in = vec![
-            r#"{"type":"user","message":{"content":"<command-name>/start-session</command-name>\n<command-args>FEAT x</command-args>"}}"#.to_string(),
+            r#"{"type":"user","message":{"content":"<command-name>/ao:start-session</command-name>\n<command-args>FEAT x</command-args>"}}"#.to_string(),
             r#"{"type":"user","message":{"content":"Base directory for this skill is /x"}}"#.to_string(),
             r#"{"type":"user","message":{"content":"can you change the opening hours to 8h30"}}"#.to_string(),
         ];
@@ -2721,7 +2721,7 @@ mod tests {
         // Two harness injections that were being taken as the title, which is how a real
         // session came to be listed as "Continue from where you left off."
         let injected = vec![
-            r#"{"type":"user","message":{"content":"<command-name>/restart-session</command-name>"}}"#.to_string(),
+            r#"{"type":"user","message":{"content":"<command-name>/ao:restart-session</command-name>"}}"#.to_string(),
             r#"{"type":"user","message":{"content":"Continue from where you left off."}}"#.to_string(),
             r#"{"type":"user","message":{"content":"[Request interrupted by user]"}}"#.to_string(),
             r#"{"type":"user","message":{"content":"the duplicate session, can you shut it down"}}"#.to_string(),
@@ -2841,7 +2841,7 @@ mod tests {
 
     #[test]
     fn history_stale_when_last_entry_is_in_progress() {
-        // /save-session leaves an "(in progress)" line; killing the terminal never closes it.
+        // /ao:save-session leaves an "(in progress)" line; killing the terminal never closes it.
         let n = "## Session history\n- 2026-06-10 09:00 (in progress) | session=x | saved\n";
         assert_eq!(state_of(n), "stale");
     }
@@ -2860,28 +2860,28 @@ mod tests {
 
     #[test]
     fn history_stale_when_last_entry_is_a_start_bootstrap_line() {
-        // A /start-session bootstrap line is NOT a wrap-up (no HH:MM → time range).
-        let n = "## Session history\n- 2026-06-11: /start-session — workspace bootstrapped, context imported.\n";
+        // A /ao:start-session bootstrap line is NOT a wrap-up (no HH:MM → time range).
+        let n = "## Session history\n- 2026-06-11: /ao:start-session — workspace bootstrapped, context imported.\n";
         assert_eq!(state_of(n), "stale");
     }
 
     #[test]
     fn history_stale_when_arrow_is_free_text_not_a_time_range() {
-        // A "→" inside the summary must not be read as the /close-session time-range arrow.
+        // A "→" inside the summary must not be read as the /ao:close-session time-range arrow.
         let n = "## Session history\n- 2026-06-11: note about ADR 0028→0026 migration\n";
         assert_eq!(state_of(n), "stale");
     }
 
     #[test]
     fn history_closed_with_unknown_start_time() {
-        // /close-session fallback "?? → HH:MM" still counts as wrapped up.
+        // /ao:close-session fallback "?? → HH:MM" still counts as wrapped up.
         let n = "## Session history\n- 2026-06-11 ?? → 16:30 | session=x | wrapped up\n";
         assert_eq!(state_of(n), "closed");
     }
 
     #[test]
     fn history_closed_after_saves_then_close() {
-        // Several /save-session (in progress) lines, then a final /close-session completed line → closed.
+        // Several /ao:save-session (in progress) lines, then a final /ao:close-session completed line → closed.
         let n = "## Session history\n- 2026-06-09 (in progress) | s1\n- 2026-06-10 (in progress) | s2\n- 2026-06-11 10:00 → 10:30 | wrapped up\n";
         assert_eq!(state_of(n), "closed");
     }
@@ -3002,7 +3002,7 @@ mod tests {
     fn preview_ends_takes_the_first_and_last_real_user_turn() {
         let head = vec![
             serde_json::json!({ "type": "system" }).to_string(),
-            u("<command-name>/start-session</command-name>"),
+            u("<command-name>/ao:start-session</command-name>"),
             u("  "),
             u("the tile cache serves stale tiles after backgrounding"),
         ];
@@ -3155,7 +3155,7 @@ mod tests {
 
 
     // Asked for on 2026-09-29: an agent told "close the session when you are done" runs
-    // /close-session itself, which writes the close — and the process lives on, so the
+    // /ao:close-session itself, which writes the close — and the process lives on, so the
     // card stayed in Running. The app finishes such a close, and only such a one.
     #[test]
     fn only_a_session_closed_after_its_process_started_and_now_idle_is_ended() {
@@ -3170,7 +3170,7 @@ mod tests {
         assert!(!closed_while_live(closed, started - 5.0, started, stamp, "idle", false), "notes not written since the start");
         assert!(!closed_while_live(closed, started + 5.0, started, "2026-09-29 10:01", "idle", false), "closed before it started");
         let saved = "## Session history\n- 2026-09-29 10:00 (in progress) | session=a | transcript=/t | Checkpoint\n";
-        assert!(!closed_while_live(saved, started + 5.0, started, stamp, "idle", false), "a /save-session is not a close");
+        assert!(!closed_while_live(saved, started + 5.0, started, stamp, "idle", false), "a /ao:save-session is not a close");
         let marker = "## Session history\n- 2026-09-29 ?? → 10:00 | closed from the dashboard\n";
         assert!(!closed_while_live(marker, started + 5.0, started, stamp, "idle", false), "the dashboard's own Close ends the terminal itself");
     }

@@ -5,13 +5,13 @@ description: >-
   notes.md frontmatter, updates active-sessions.json, and renames it in the shared
   config. The dashboard app is read-only and only changes the config (which orphans
   old sessions); this skill is the writer that actually migrates references.
-  Trigger on "/rename-category <OLD> <NEW>", "rename category <X> to <Y>",
+  Trigger on "/ao:rename-category <OLD> <NEW>", "rename category <X> to <Y>",
   "renomme la catégorie <X> en <Y>".
 allowed-tools: Bash Read
 argument-hint: "<OLD-NAME> <NEW-NAME>"
 ---
 
-# /rename-category &lt;OLD&gt; &lt;NEW&gt; — rename a category everywhere
+# /ao:rename-category &lt;OLD&gt; &lt;NEW&gt; — rename a category everywhere
 
 Renames a category across **all** its references so nothing is orphaned:
 the shared config, the category folder, every session's `notes.md` frontmatter,
@@ -23,7 +23,7 @@ and `~/.claude/active-sessions.json`.
 
 Config it reads/writes: `~/.config/ai-agents-orchestrator/config.json`.
 
-Usage: `/rename-category FEAT FEATURE`
+Usage: `/ao:rename-category FEAT FEATURE`
 
 ---
 
@@ -33,7 +33,7 @@ Usage: `/rename-category FEAT FEATURE`
 the lister and ask the user which to rename and to what:
 
 ```bash
-python3 ~/.claude/skills/rename-category/rename.py
+python3 ${CLAUDE_PLUGIN_ROOT}/skills/rename-category/rename.py
 ```
 
 ## Step 1 — Dry-run plan (no writes)
@@ -43,7 +43,7 @@ prints the folder move, the count of notes to re-tag, active-sessions entries, a
 any **running** sessions in that category:
 
 ```bash
-python3 ~/.claude/skills/rename-category/rename.py --plan "<OLD>" "<NEW>"
+python3 ${CLAUDE_PLUGIN_ROOT}/skills/rename-category/rename.py --plan "<OLD>" "<NEW>"
 ```
 
 If the script prints an `ERROR:` line, relay it and stop.
@@ -58,7 +58,7 @@ before proceeding. Do not apply without confirmation.
 ## Step 3 — Apply the migration
 
 ```bash
-python3 ~/.claude/skills/rename-category/rename.py --apply "<OLD>" "<NEW>"
+python3 ${CLAUDE_PLUGIN_ROOT}/skills/rename-category/rename.py --apply "<OLD>" "<NEW>"
 ```
 
 The script: moves `<base>/<OLD>` → `<base>/<NEW>`, rewrites the `category:` line in

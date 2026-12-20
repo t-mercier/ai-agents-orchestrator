@@ -29,8 +29,6 @@
   let spacePresent = new Map() // space path -> does it resolve (filled by validate())
   let run = null              // { jobs, current, done } once step 3 starts
   let running = false
-  let advisorSet = ''
-  let hooksAllWired = false
   let catOwner = []           // category index -> index of its space row (step 1)
   let attempted = new Set()   // session ids an import run already took, ok or failed
 
@@ -527,76 +525,8 @@
   }
 
 
-  // The skills are already synced at launch, so this step is usually a confirmation
-  // rather than an action — which is the point: it is the one place a newcomer is told
-  // what these are and that their own skills are not in scope. The button appears only
-  // when something is genuinely missing.
-  async function renderSkillsAndHooks() {
-    const st = await window.api.skillsStatus()
-    const missing = st ? (st.missing || []).length : 0
-    $('onb-skills-state').textContent = !st
-      ? 'Could not read the skills folder — open Settings → Session skills to check.'
-      : missing
-      ? `${missing} of this app's skills are missing from ~/.claude/skills/.`
-      : `${(st.present || []).length} session skills installed in ~/.claude/skills/.`
-    $('onb-skills-install').hidden = !st || missing === 0
-
+  function renderCommands() {
     fillModelSelect($('onb-model'), (window.CSM_CONFIG || {}).claudeModel, 'Follow my Claude Code setting')
-    fillModelSelect($('onb-advisor'), await window.api.advisorModel(), 'Leave it as it is')
-
-    const hooks = await window.api.hooksStatus()
-    const list = $('onb-hooks')
-    list.textContent = ''
-    for (const h of hooks) {
-      const row = document.createElement('div')
-      row.className = 'onb-hook-row'
-      const mark = document.createElement('span')
-      mark.className = 'onb-job-mark'
-      mark.textContent = h.wired ? '✓' : '·'
-      const body = document.createElement('div')
-      const name = document.createElement('div')
-      name.className = 'onb-hook-name'
-      name.textContent = h.file.replace(/\.py$/, '')
-      const desc = document.createElement('div')
-      desc.className = 'onb-hook-desc'
-      desc.textContent = h.wired
-        ? `${h.describes} Already enabled.`
-        : h.describes
-      body.appendChild(name); body.appendChild(desc)
-      row.appendChild(mark); row.appendChild(body)
-      list.appendChild(row)
-    }
-    advisorSet = await window.api.advisorModel()
-    hooksAllWired = hooks.every((h) => h.wired)
-    refreshWireButton()
-    $('onb-hooks-preview').hidden = true
-  }
-
-  // Offer the write when a hook is unwired OR the advisor pick differs from what is set.
-  // Deliberately does NOT touch the selects: it runs on their own change event, and
-  // re-filling them here would discard the choice that triggered it.
-  function refreshWireButton() {
-    const changed = ($('onb-advisor').value || '') !== (advisorSet || '')
-    $('onb-hooks-wire').hidden = hooksAllWired && !changed
-  }
-
-  // Editing ~/.claude/settings.json is the one thing here that changes which code Claude
-  // Code runs, so it is a two-step: the exact file it would write, then the write. The
-  // <pre> is selectable, so "I'd rather paste it myself" costs nothing.
-  async function showWirePreview() {
-    const files = (await window.api.hooksStatus()).filter((h) => !h.wired).map((h) => h.file)
-    const advisor = ($('onb-advisor').value || '') !== (advisorSet || '') ? $('onb-advisor').value : ''
-    if (!files.length && !advisor) return
-    const res = await window.api.hooksWirePreview(files, advisor)
-    const err = $('onb-hooks-error')
-    if (!res.ok) { err.textContent = res.error; err.hidden = false; return }
-    err.hidden = true
-    if (res.unchanged) { await renderSkillsAndHooks(); return }
-    $('onb-hooks-preview-hint').textContent =
-      `This is exactly what ${res.settings_path} would become. Your current file is copied to a timestamped backup beside it first — or select this and paste it yourself.`
-    $('onb-hooks-diff').textContent = res.after
-    $('onb-hooks-preview').hidden = false
-    $('onb-hooks-wire').hidden = true
   }
 
   // ── Navigation ──────────────────────────────────────────────────────────────────
@@ -604,7 +534,7 @@
   function renderSteps() {
     const bar = $('onb-steps')
     bar.textContent = ''
-    ;['Spaces & categories', 'Your sessions', 'Import', 'Skills & hooks'].forEach((label, i) => {
+    ;['Spaces & categories', 'Your sessions', 'Import', 'Commands'].forEach((label, i) => {
       const n = i + 1
       const el = document.createElement('span')
       el.className = `onb-pip ${n === step ? 'current' : n < step ? 'past' : ''}`
@@ -674,7 +604,7 @@
       if (pendingJobs().length) { await startImport(); return }
       step = 4
       renderSteps()
-      await renderSkillsAndHooks()
+      renderCommands()
       return
     }
     await done()
@@ -684,49 +614,15 @@
     window.onboardingPending = false
     await window.api.finishOnboarding()
     modal.close()
-    if (window.refreshSkillsBanner) window.refreshSkillsBanner()
     if (window.fetchAndRender) window.fetchAndRender(false)
   }
 
-  $('onb-skills-install').addEventListener('click', async () => {
-    const b = $('onb-skills-install')
-    b.disabled = true; b.textContent = 'Installing…'
-    await window.api.installSkills(false)
-    b.disabled = false; b.textContent = 'Install skills'
-    await renderSkillsAndHooks()
-  })
   // The session model lives in the app's own config, so it saves straight away — it is
   // not settings.json and needs no ceremony.
   $('onb-model').addEventListener('change', async () => {
     const live = window.CSM_CONFIG || {}
     await window.api.setConfig({ ...live, claudeModel: $('onb-model').value })
     if (window.reloadConfig) await window.reloadConfig()
-  })
-  $('onb-advisor').addEventListener('change', refreshWireButton)
-  $('onb-hooks-wire').addEventListener('click', () => { showWirePreview() })
-  $('onb-hooks-cancel').addEventListener('click', () => {
-    $('onb-hooks-preview').hidden = true
-    $('onb-hooks-wire').hidden = false
-  })
-  $('onb-hooks-apply').addEventListener('click', async () => {
-    const b = $('onb-hooks-apply')
-    b.disabled = true; b.textContent = 'Writing…'
-    const files = (await window.api.hooksStatus()).filter((h) => !h.wired).map((h) => h.file)
-    const advisor = ($('onb-advisor').value || '') !== (advisorSet || '') ? $('onb-advisor').value : ''
-    const res = await window.api.wireHooks(files, advisor)
-    b.disabled = false; b.textContent = 'Write it'
-    const err = $('onb-hooks-error')
-    if (!res.ok) { err.textContent = res.error; err.hidden = false; return }
-    err.hidden = true
-    advisorSet = $('onb-advisor').value || advisorSet
-    if (res.backup) {
-      $('onb-hooks-preview-hint').textContent = `Done. Your previous settings.json is at ${res.backup}.`
-      $('onb-hooks-diff').textContent = ''
-      $('onb-hooks-preview').hidden = false
-    } else {
-      $('onb-hooks-preview').hidden = true
-    }
-    await renderSkillsAndHooks()
   })
 
   $('onb-next').addEventListener('click', () => { if (!running) next() })
@@ -788,8 +684,7 @@
   window.maybeOpenOnboarding = async function maybeOpenOnboarding() {
     if (!window.api || !window.api.needsOnboarding) return
     if (!(await window.api.needsOnboarding())) return
-    // Tell the skills banner to stand down: step 4 covers the same ground, with the
-    // explanation, and the banner's dismiss is permanent.
+    // The release notice waits until the wizard is closed rather than open over it.
     window.onboardingPending = true
     window.openOnboarding()
   }

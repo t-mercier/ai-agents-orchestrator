@@ -2,7 +2,7 @@
 """PreCompact hook: leave a mark in notes.md before the detail is compacted away.
 
 Compaction is the moment a session forgets. The ao_autosave Stop hook should already have
-had /save-session run at 60 % and 80 % of context; this is the last line of defence, and it
+had /ao:save-session run at 60 % and 80 % of context; this is the last line of defence, and it
 does the one thing that needs no model at all — it appends an `(in progress)` line to the
 session's history with the transcript path and the moment, so the dashboard keeps the
 session in Running and a later resume knows exactly where the conversation lived. The
@@ -10,7 +10,7 @@ summary itself is still the model's to write: the systemMessage says so, and the
 ao_session_start hook repeats it right after compaction, when tools are available again.
 
 Only for sessions the dashboard knows. Never two auto-checkpoints in a row: if the history's
-last line is already one for this session, nothing is added — a real /save-session has to
+last line is already one for this session, nothing is added — a real /ao:save-session has to
 intervene first. Atomic write (the dashboard polls the file). Silent and exit 0 otherwise.
 """
 
@@ -31,7 +31,7 @@ def notes_path_for(session_id, registry):
 
 
 def checkpoint_line(session_id, transcript_path, when, trigger):
-    """The history line, in the exact shape /save-session writes so every reader of
+    """The history line, in the exact shape /ao:save-session writes so every reader of
     `session=` / `(in progress)` treats it as one more checkpoint."""
     tail = " | transcript={}".format(transcript_path) if transcript_path else ""
     return "- {} (in progress) | session={}{} | {} ({}; written by the ao_precompact hook — summary still to write)".format(
@@ -91,7 +91,7 @@ def run(payload, registry, when):
     if updated is not None:
         write_atomic(path, updated)
     return ("Context compaction is about to run. notes.md got a bare (in progress) checkpoint "
-            "line; the summary is still yours — run /save-session at the first opportunity.")
+            "line; the summary is still yours — run /ao:save-session at the first opportunity.")
 
 
 def main():

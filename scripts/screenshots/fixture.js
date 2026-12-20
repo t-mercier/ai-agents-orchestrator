@@ -150,7 +150,7 @@ const RESULTS = {
   get_sessions: RUNNING,
   get_historical_sessions_all: HISTORICAL,
   get_usage: USAGE,
-  skills_status: { installed: true, missing: [] },
+  prepare_plugin: { plugin_dir: '/Users/dev/.config/ai-agents-orchestrator/plugin', removed: [], archived: [], archive_dir: null, hooks_removed: [], config_seeded: false, dirs_created: [] },
   brutus_status: { memoryCount: 3, running: false, hasConversation: false },
   brutus_reset: null,
   brutus_cancel: true,

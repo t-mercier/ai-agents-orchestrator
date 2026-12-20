@@ -1,6 +1,6 @@
 // Sync all: the decisions, none of the DOM or the network. UMD, pure.
 //
-// Per-session Sync is two calls — an agent pass over one notes.md (`/sync-refs`, slow,
+// Per-session Sync is two calls — an agent pass over one notes.md (`/ao:sync-refs`, slow,
 // minutes at worst), then `gh pr view` for each of its PRs. With ten open sessions that is
 // ten clicks and ten waits. "Sync all" is the same two calls, arranged so the wait is paid
 // once: every known PR state first, in ONE gh batch (seconds — the list is visibly fresher

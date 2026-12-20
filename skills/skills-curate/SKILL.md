@@ -4,14 +4,14 @@ description: >-
   Periodic curation pass over the skill collection — refreshes usage from the transcripts,
   reports the active/stale/archived state machine, and looks for clusters that should be
   ONE skill with labelled subsections instead of N near-siblings. Every outcome is a STAGED
-  proposal for /skills-review; nothing is ever deleted, and only agent-proposed skills are
-  moved. Trigger on "/skills-curate", "curate the skills", "cure les skills", "on a trop de
+  proposal for /ao:skills-review; nothing is ever deleted, and only agent-proposed skills are
+  moved. Trigger on "/ao:skills-curate", "curate the skills", "cure les skills", "on a trop de
   skills qui se recoupent".
 allowed-tools: Bash Read Write Edit
 argument-hint: "[--include-mine]"
 ---
 
-# /skills-curate — the anti-inflation pass
+# /ao:skills-curate — the anti-inflation pass
 
 Skill inflation is not prevented at creation time — that is the wrong place, because at
 creation you only see the one skill in front of you. It is prevented by a **periodic pass
@@ -35,7 +35,7 @@ Two judgements, kept strictly apart — conflating them is the classic mistake:
    form a cluster, never stage a move for them. Harness- and plugin-provided skills
    (`plugin:skill`, `loop`, `simplify`…) are externally owned — invisible to you.
 3. **Everything is staged.** Write proposals to `~/.claude/skills-pending/`; only
-   `/skills-review` may touch `~/.claude/skills/`. That includes archiving.
+   `/ao:skills-review` may touch `~/.claude/skills/`. That includes archiving.
 4. **Never stage a move for a skill something else depends on** — see Step 3.
 5. **Usage counters justify neither a merge nor a prune.** `use_count: 0` is *absence of
    evidence*, not evidence of uselessness: a recent skill may simply not have met its
@@ -46,14 +46,14 @@ Two judgements, kept strictly apart — conflating them is the classic mistake:
 If plan mode is active (a `Plan mode is active` system reminder is present): stop and print:
 
 > ⚠️ Plan mode is active — this skill writes files and will be blocked.
-> Switch to auto mode, then re-run `/skills-curate`.
+> Switch to auto mode, then re-run `/ao:skills-curate`.
 
 ## Step 1 — Refresh usage, then read the state machine
 
 ```bash
-python3 ~/.claude/skills/lib/skill_usage.py scan
-python3 ~/.claude/skills/lib/skill_usage.py report
-python3 ~/.claude/skills/lib/skill_usage.py candidates    # add --include-mine if asked
+python3 ${CLAUDE_PLUGIN_ROOT}/skills/lib/skill_usage.py scan
+python3 ${CLAUDE_PLUGIN_ROOT}/skills/lib/skill_usage.py report
+python3 ${CLAUDE_PLUGIN_ROOT}/skills/lib/skill_usage.py candidates    # add --include-mine if asked
 ```
 
 `scan` is incremental (unchanged transcripts are skipped), so this is cheap after the
@@ -132,7 +132,7 @@ it, so say so explicitly in the proposal. It must never be archived and left dan
 
 ## Step 4 — Stage the proposals
 
-Patches and new skills use the formats in `/skill-propose` (Steps 3a / 3b). Archives get
+Patches and new skills use the formats in `/ao:skill-propose` (Steps 3a / 3b). Archives get
 their own file, `~/.claude/skills-pending/<name>.archive.md`:
 
 ```markdown
@@ -163,7 +163,7 @@ patch must be staged in the same pass.
 - the state-machine summary (how many active / stale / archived, and which changed);
 - each cluster found, with the umbrella you would name and which of (a)/(b)/(c) applies;
 - what was staged, and what was skipped and why (`mine`, external, or a dependency);
-- `Review with /skills-review.`
+- `Review with /ao:skills-review.`
 
 If nothing qualifies, say so in one line. A quiet pass over a healthy collection is the
 expected outcome, not a failure.

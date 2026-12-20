@@ -67,13 +67,20 @@ fn description_of(md: &str) -> String {
     }
 }
 
-/// Every skill installed under `~/.claude/skills`, with the ones this app owns flagged.
-/// That directory is the truth: a skill Claude Code cannot see is not one the user can pin.
+/// Every skill a session the app opens can run: the app's own (from its plugin, flagged
+/// `app`) and the user's, installed under `~/.claude/skills`.
 #[tauri::command]
 pub fn list_skills() -> Vec<Value> {
     let dir = crate::config::home().join(".claude").join("skills");
-    let owned: Vec<String> = crate::skills::skill_names();
-    let mut out: Vec<Value> = Vec::new();
+    let owned: Vec<String> = crate::plugin::skill_names();
+    let mut out: Vec<Value> = owned
+        .iter()
+        .map(|n| json!({
+            "name": n,
+            "description": description_of(crate::plugin::skill_md(n).unwrap_or("")),
+            "app": true,
+        }))
+        .collect();
     let rd = match std::fs::read_dir(&dir) {
         Ok(r) => r,
         Err(_) => return out,
@@ -83,7 +90,7 @@ pub fn list_skills() -> Vec<Value> {
             continue;
         }
         let name = e.file_name().to_string_lossy().to_string();
-        if name.starts_with('.') || !valid_name(&name) {
+        if name.starts_with('.') || !valid_name(&name) || owned.contains(&name) {
             continue;
         }
         let md = std::fs::read_to_string(e.path().join("SKILL.md")).unwrap_or_default();
@@ -93,11 +100,20 @@ pub fn list_skills() -> Vec<Value> {
         out.push(json!({
             "name": name,
             "description": description_of(&md),
-            "app": owned.contains(&name),
+            "app": false,
         }));
     }
     out.sort_by(|a, b| a["name"].as_str().unwrap_or("").cmp(b["name"].as_str().unwrap_or("")));
     out
+}
+
+/// What a session types to run `skill`: the app's skills live in its plugin, as `/ao:<name>`.
+fn slash_command(skill: &str) -> String {
+    if crate::plugin::skill_names().iter().any(|n| n == skill) {
+        crate::plugin::command(skill)
+    } else {
+        format!("/{skill}")
+    }
 }
 
 /// Run a skill headless. `resume` attaches the session's conversation; without it the skill
@@ -125,11 +141,12 @@ pub fn run_skill(skill: String, cwd: String, resume: Option<String>) -> Result<V
         _ => String::new(),
     };
     let inner = format!(
-        "cd {} && AO_HEADLESS=1 claude{}{} --permission-mode acceptEdits -p {}",
+        "cd {} && AO_HEADLESS=1 claude{}{}{} --permission-mode acceptEdits -p {}",
         crate::pty::shell_quote(&dir),
         crate::pty::model_flag(),
+        crate::plugin::arg(),
         resume_arg,
-        crate::pty::shell_quote(&format!("/{skill}")),
+        crate::pty::shell_quote(&slash_command(&skill)),
     );
     let out = crate::prstatus::run_within(&inner, SKILL_TIMEOUT)?;
     let summary = out

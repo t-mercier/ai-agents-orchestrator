@@ -152,23 +152,4 @@
   if ($('set-doctor')) $('set-doctor').addEventListener('click', () => {
     if (window.openDoctor) window.openDoctor()
   })
-
-  // ── Session skills: bring the app-owned skills to exactly this build's versions, on
-  // demand. Manual, so it skips the launch sync's direction guard — the user is asking
-  // for THIS build. A skill edited outside the installers is restored and named in the
-  // result — the app's skills are not customisable, by decision. No confirm gate: the
-  // only thing that can change is the app's own resources.
-  if ($('set-install-skills')) $('set-install-skills').addEventListener('click', async () => {
-    if (!window.api || !window.api.syncSkills) return
-    const res = await window.api.syncSkills(true)
-    if (!res || !res.ok) {
-      if (window.confirmAction) window.confirmAction({ title: 'Skills sync failed', body: (res && res.error) || 'unknown error', confirmLabel: 'OK' })
-      return
-    }
-    const bits = [window.CSMSkillsUpdate ? window.CSMSkillsUpdate.syncResultText(res) : 'Done.']
-    if (res.config_seeded) bits.push('Seeded a default config.')
-    if ((res.dirs_created || []).length) bits.push(`Created ${res.dirs_created.length} category folder${res.dirs_created.length === 1 ? '' : 's'}.`)
-    bits.push('Open a fresh Claude Code session to pick up any changes.')
-    if (window.confirmAction) window.confirmAction({ title: 'Session skills synced', body: bits.join(' '), confirmLabel: 'OK' })
-  })
 })()

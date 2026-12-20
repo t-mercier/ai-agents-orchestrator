@@ -5,17 +5,17 @@ description: >-
   summarise what this session did so far (Decisions, Files touched, Open questions,
   Next steps), update those sections, and append an "(in progress)" Session history
   entry. The session stays open. Useful mid-session, or right before context compaction.
-  Trigger on "/save-session", "save session", "save session notes", "checkpoint",
+  Trigger on "/ao:save-session", "save session", "save session notes", "checkpoint",
   "sauvegarde la session" — and whenever context is running out: running out is a
   reason to checkpoint, never a reason to close.
 allowed-tools: Bash Read Edit Write
 argument-hint: ""
 ---
 
-# /save-session — checkpoint the active session (stays open)
+# /ao:save-session — checkpoint the active session (stays open)
 
 Persists what's been learned/decided so far into `notes.md` without ending the session —
-so nothing is lost to context compaction. Unlike `/close-session`, it marks the entry
+so nothing is lost to context compaction. Unlike `/ao:close-session`, it marks the entry
 `(in progress)` and does NOT wrap the session up.
 
 ## Step 0 — Mode check
@@ -23,7 +23,7 @@ so nothing is lost to context compaction. Unlike `/close-session`, it marks the 
 If plan mode is active (a `Plan mode is active` system reminder is present): stop and print:
 
 > ⚠️ Plan mode is active — this skill writes files and will be blocked.
-> Switch to auto mode, then re-run `/save-session`.
+> Switch to auto mode, then re-run `/ao:save-session`.
 
 ## Step 1 — Resolve the current session ID
 
@@ -78,12 +78,12 @@ if [ -z "$NOTES_PATH" ] && [ -n "$SESSION_ID" ]; then
     [ -z "$base" ] && continue
     hit=$(grep -rl "session=$SESSION_ID" "$base"/*/notes.md 2>/dev/null | head -1)
     [ -n "$hit" ] && { NOTES_PATH="$hit"; break; }
-  done < <(python3 ~/.claude/skills/lib/aoconfig.py bases 2>/dev/null)
+  done < <(python3 ${CLAUDE_PLUGIN_ROOT}/skills/lib/aoconfig.py bases 2>/dev/null)
 fi
 ```
 
 If `$NOTES_PATH` is empty: stop and tell the user there's no active session registered
-for this conversation — run `/start-session` (new) or `/restart-session <slug>` (resume) first.
+for this conversation — run `/ao:start-session` (new) or `/ao:restart-session <slug>` (resume) first.
 
 ## Step 3 — Read the notes + frontmatter
 
@@ -130,7 +130,7 @@ same ticket is exactly what used to land in the user's session. Pass every candi
 already listed through one call; it prints those to keep:
 
 ```bash
-python3 ~/.claude/skills/lib/pr_mine.py keep <url> <url> ...
+python3 ${CLAUDE_PLUGIN_ROOT}/skills/lib/pr_mine.py keep <url> <url> ...
 ```
 
 "The user" is every account `gh` is logged in with. A PR no account can read is dropped.
@@ -179,21 +179,21 @@ updated list.
 
 ## Step 5c — Optional: distil to the knowledge notes (gated)
 
-The same step `/close-session` runs at its Step 7, here at every checkpoint — because a
+The same step `/ao:close-session` runs at its Step 7, here at every checkpoint — because a
 checkpoint is when a decision is fresh, and a session that is never closed would otherwise
 teach the next one nothing. Only if a vault is configured for this category's scope:
 
 ```bash
 # The space the notes live under: a category name can exist in several spaces.
-ROOT=$(python3 ~/.claude/skills/lib/aoconfig.py rootof "$NOTES_PATH")
-VAULT=$(python3 ~/.claude/skills/lib/aoconfig.py vault "<CATEGORY>" ${ROOT:+"$ROOT"})
+ROOT=$(python3 ${CLAUDE_PLUGIN_ROOT}/skills/lib/aoconfig.py rootof "$NOTES_PATH")
+VAULT=$(python3 ${CLAUDE_PLUGIN_ROOT}/skills/lib/aoconfig.py vault "<CATEGORY>" ${ROOT:+"$ROOT"})
 ```
 
 `$VAULT` empty → skip silently.
 
-Otherwise **follow `/learn` (its Steps 3–5)** for each decision from THIS checkpoint worth
+Otherwise **follow `/ao:learn` (its Steps 3–5)** for each decision from THIS checkpoint worth
 keeping — one note per decision, `origin: save-session`, `session: <CATEGORY>/<slug>`. The
-bar is the same as `/learn`'s: would a *future, different* session be glad to find it? Most
+bar is the same as `/ao:learn`'s: would a *future, different* session be glad to find it? Most
 checkpoints promote nothing; that is the normal outcome. Mark each promoted bullet in
 `notes.md` with a trailing `↑` so the close does not promote it again.
 
@@ -210,7 +210,7 @@ dashboard keeps the session in Running (a checkpoint, NOT a close):
 - <NOW> (in progress) | session=<SESSION_ID> | <one-line summary>
 ```
 
-Do NOT write a close-style entry here — that's `/close-session`'s job. `/save-session`
+Do NOT write a close-style entry here — that's `/ao:close-session`'s job. `/ao:save-session`
 only checkpoints; the session stays open.
 
 ## Step 6b — Optional: propose a skill from what this session taught (gated)
@@ -219,19 +219,19 @@ The procedural twin of Step 5c: that one promotes *facts*, this one promotes *ho
 there*. Gated, so it is off unless explicitly enabled:
 
 ```bash
-PROPOSE=$(python3 ~/.claude/skills/lib/aoconfig.py flag skillProposals)
+PROPOSE=$(python3 ${CLAUDE_PLUGIN_ROOT}/skills/lib/aoconfig.py flag skillProposals)
 ```
 
 **`$PROPOSE` empty** → skip **silently**. Do not mention it in the confirmation.
 
-**`$PROPOSE` = `on`** → follow the `/skill-propose` skill against this session (its Steps
+**`$PROPOSE` = `on`** → follow the `/ao:skill-propose` skill against this session (its Steps
 1–4). Do not restate its criteria here — that skill owns them. Two properties matter:
 
 - It is **silent unless one of its four criteria actually fired**, so an ordinary session
   produces nothing. No proposal is the normal outcome.
 - It **never changes a skill without showing you the exact wording first**. With you here,
   it offers the change and applies it on your yes; otherwise it stages the proposal under
-  `~/.claude/skills-pending/` for `/skills-review`. Either way the change is appended to
+  `~/.claude/skills-pending/` for `/ao:skills-review`. Either way the change is appended to
   `~/.claude/skills-applied.log`, which is the revert.
 
 Mention what it did in the confirmation (one line, with which criterion fired): applied,
@@ -240,5 +240,5 @@ or staged. Say nothing when there is none.
 ## Step 7 — Confirm
 
 Print a short confirmation: frontmatter refresh result (PR link / ticket updated, or already set), which sections were updated + the `(in progress)` history
-line added. Remind the user the session is still open — run `/close-session` when done,
+line added. Remind the user the session is still open — run `/ao:close-session` when done,
 or just keep working.

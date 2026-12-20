@@ -1,39 +1,15 @@
-//! The Claude Code hooks this app ships, and the one file it will not write behind your
-//! back.
+//! The Claude Code hooks this app ships, and how a session the app launches runs them.
 //!
-//! Until now the hooks existed only in the repo: `install.sh --with-hooks` copied them,
-//! so anyone who installed the `.dmg` — the path the README recommends — could not reach
-//! them at all. They are embedded here for the same reason the skills are, so a build is
-//! self-sufficient.
-//!
-//! Two halves, deliberately separate:
-//!
-//! - **Copying** `~/.claude/hooks/*.py` is inert. A hook script that nothing references
-//!   never runs, so this needs no ceremony and happens with the skills.
-//! - **Wiring** means editing `~/.claude/settings.json`, the file that decides which code
-//!   Claude Code executes on this machine. That never happens silently: the caller is
-//!   shown the exact before/after, the current file is copied to a timestamped backup,
-//!   and only then is the new one written — atomically, so a crash mid-write cannot leave
-//!   a truncated settings file behind.
-//!
-//! And a third path that needs neither: every session this app launches gets a
-//! `--settings <file>` the app writes itself (`launch_settings_arg`). Claude Code MERGES
-//! that file's hooks with the user's global ones (verified empirically: an injected hook
-//! and a global one both fired in a single run — only `statusLine` is replace-not-merge).
-//! So `launch_hooks` puts every shipped hook the user has NOT wired globally into that
-//! file, and sessions started from the dashboard run all of them without anyone touching
-//! settings.json. Wiring stays what it was: the way to extend that to sessions started
-//! from a plain terminal.
+//! The scripts live in the app's plugin folder (`plugin.rs`). Every session this app
+//! launches gets a `--settings <file>` the app writes itself (`launch_settings_arg`), and
+//! Claude Code MERGES that file's hooks with the user's global ones (verified empirically:
+//! an injected hook and a global one both fired in a single run; only `statusLine` is
+//! replace-not-merge). So `launch_hooks` puts every shipped hook the user has NOT wired
+//! globally into that file, pointing at the plugin's copy. The app never edits
+//! `~/.claude/settings.json`: a hook the user wired there by hand keeps running from
+//! `~/.claude/hooks`, and `legacy_install` keeps that copy current.
 
-use include_dir::{include_dir, Dir};
-use serde::Serialize;
 use serde_json::{json, Value};
-use std::fs;
-use std::path::PathBuf;
-
-use crate::config;
-
-static HOOKS: Dir = include_dir!("$CARGO_MANIFEST_DIR/../hooks");
 
 /// The hooks this app ships, in the order the UI lists them.
 /// (`file`, the settings.json event, the matcher it needs, one line of what it does)
@@ -48,7 +24,7 @@ const SHIPPED: [(&str, &str, Option<&str>, &str); 8] = [
         "ao_autosave.py",
         "Stop",
         None,
-        "Has the model run /save-session itself: suggested at 75% of context, required at 90%, and suggested after 30 minutes without a checkpoint — from the real context figure, not a byte count.",
+        "Has the model run /ao:save-session itself: suggested at 75% of context, required at 90%, and suggested after 30 minutes without a checkpoint — from the real context figure, not a byte count.",
     ),
     (
         "ao_checkpoint_relay.py",
@@ -66,7 +42,7 @@ const SHIPPED: [(&str, &str, Option<&str>, &str); 8] = [
         "ao_session_start.py",
         "SessionStart",
         None,
-        "Tells each tracked session, as it starts, to /learn as it goes and to save when asked; after a compaction, to save first.",
+        "Tells each tracked session, as it starts, to /ao:learn as it goes and to save when asked; after a compaction, to save first.",
     ),
     (
         "pr_attach.py",
@@ -80,7 +56,7 @@ const SHIPPED: [(&str, &str, Option<&str>, &str); 8] = [
         "learn_nudge.py",
         "UserPromptSubmit",
         None,
-        "Nudges the model to check /learn when your own wording states a preference or correction.",
+        "Nudges the model to check /ao:learn when your own wording states a preference or correction.",
     ),
     (
         "notes_steps_guard.py",
@@ -90,37 +66,21 @@ const SHIPPED: [(&str, &str, Option<&str>, &str); 8] = [
     ),
 ];
 
-fn hooks_dir() -> PathBuf {
-    config::home().join(".claude").join("hooks")
+/// The file names of the shipped hooks.
+pub fn shipped_files() -> impl Iterator<Item = &'static str> {
+    SHIPPED.iter().map(|(file, ..)| *file)
 }
 
-fn settings_path() -> PathBuf {
-    config::home().join(".claude").join("settings.json")
-}
-
-/// The shell one-liner that runs a hook. Claude Code hands every hook its payload on
-/// stdin; `pr_attach` reads it through a variable so the Bash one-liner it is documented
-/// with stays pasteable. All of them swallow their own errors and exit 0, because a hook
-/// that fails must never be the reason a turn breaks.
+/// The shell one-liner that runs a hook from the plugin folder. Claude Code hands every
+/// hook its payload on stdin; `pr_attach` reads it through a variable so the Bash
+/// one-liner it is documented with stays pasteable. All of them swallow their own errors
+/// and exit 0, because a hook that fails must never be the reason a turn breaks.
 fn command_for(file: &str) -> String {
+    let script = crate::pty::shell_quote(&crate::plugin::root().join("hooks").join(file).to_string_lossy());
     match file {
-        "pr_attach.py" => {
-            "IN=$(cat); printf '%s' \"$IN\" | python3 \"$HOME/.claude/hooks/pr_attach.py\" 2>/dev/null; true"
-                .to_string()
-        }
-        _ => format!("python3 \"$HOME/.claude/hooks/{file}\" 2>/dev/null; true"),
+        "pr_attach.py" => format!("IN=$(cat); printf '%s' \"$IN\" | python3 {script} 2>/dev/null; true"),
+        _ => format!("python3 {script} 2>/dev/null; true"),
     }
-}
-
-#[derive(Serialize, Clone)]
-pub struct HookStatus {
-    pub file: String,
-    pub event: String,
-    pub describes: String,
-    /// The script is present in ~/.claude/hooks/.
-    pub copied: bool,
-    /// settings.json already references it — wiring would be a no-op.
-    pub wired: bool,
 }
 
 fn walk(v: &Value, needle: &str) -> bool {
@@ -135,7 +95,7 @@ fn walk(v: &Value, needle: &str) -> bool {
 /// Is this hook already referenced anywhere under `settings.hooks`? Matching on the file
 /// name rather than the exact command means a user who tuned the one-liner by hand is
 /// still recognised as wired, and is never handed a duplicate.
-fn is_wired(settings: &Value, file: &str) -> bool {
+pub(crate) fn is_wired(settings: &Value, file: &str) -> bool {
     settings.get("hooks").is_some_and(|h| walk(h, file))
 }
 
@@ -174,72 +134,6 @@ fn gap(settings: &Value, file: &str, matcher: Option<&str>) -> Option<Option<Str
         return Some(Some(PR_ATTACH_MCP_ONLY.to_string()));
     }
     None
-}
-
-fn read_settings() -> Result<Value, String> {
-    read_settings_at(&settings_path())
-}
-
-/// settings.json as it stands: `{}` when the file does not exist yet, an error when it
-/// exists but cannot be read or parsed. That error must stop the wiring: merging into a
-/// `{}` stand-in would write a hooks-only file over the user's permissions and env.
-fn read_settings_at(path: &std::path::Path) -> Result<Value, String> {
-    let text = match fs::read_to_string(path) {
-        Ok(t) => t,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(json!({})),
-        Err(e) => return Err(format!("could not read {}: {e}", path.display())),
-    };
-    serde_json::from_str(&text).map_err(|e| {
-        format!(
-            "{} is not valid JSON ({e}); fix it before wiring hooks, nothing was changed",
-            path.display()
-        )
-    })
-}
-
-/// The `advisorModel` currently in settings.json, if any — so the UI shows what is set
-/// rather than presenting an empty box over a real value.
-#[tauri::command]
-pub fn advisor_model() -> String {
-    read_settings()
-        .unwrap_or_else(|_| json!({}))
-        .get("advisorModel")
-        .and_then(Value::as_str)
-        .unwrap_or("")
-        .to_string()
-}
-
-/// What the UI shows: for each shipped hook, whether its script is on disk and whether
-/// settings.json already runs it.
-pub fn status() -> Vec<HookStatus> {
-    let dir = hooks_dir();
-    let settings = read_settings().unwrap_or_else(|_| json!({}));
-    SHIPPED
-        .iter()
-        .map(|(file, event, _matcher, describes)| HookStatus {
-            file: (*file).to_string(),
-            event: (*event).to_string(),
-            describes: (*describes).to_string(),
-            copied: dir.join(file).is_file(),
-            wired: gap(&settings, file, *_matcher).is_none(),
-        })
-        .collect()
-}
-
-/// Copy the embedded scripts into `~/.claude/hooks/`. Always safe to re-run: the scripts
-/// are app-owned and carry no user state, so this simply refreshes them to this build.
-pub fn install_scripts() -> Result<Vec<String>, String> {
-    let dir = hooks_dir();
-    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let mut written = Vec::new();
-    for (file, _, _, _) in SHIPPED {
-        let Some(f) = HOOKS.get_file(file) else {
-            return Err(format!("{file} is missing from this build"));
-        };
-        fs::write(dir.join(file), f.contents()).map_err(|e| format!("{file}: {e}"))?;
-        written.push(file.to_string());
-    }
-    Ok(written)
 }
 
 /// Declare `file` under `event` in `settings`, with `matcher` when the event takes one.
@@ -286,10 +180,9 @@ fn add_group(settings: &mut Value, file: &str, event: &str, matcher: Option<&str
 }
 
 /// Insert the shipped entries into a settings object, skipping whatever is already
-/// declared (see `gap`). Pure, so the merge is tested without touching a real
-/// settings.json — and so the preview the user approves is produced by exactly the code
-/// that will do the write.
-pub fn merge_settings(mut settings: Value, wanted: &[&str], advisor: Option<&str>) -> Value {
+/// declared (see `gap`). What a user who wired the hooks by hand has, for the tests.
+#[cfg(test)]
+pub fn merge_settings(mut settings: Value, wanted: &[&str]) -> Value {
     if !settings.is_object() {
         settings = json!({});
     }
@@ -299,20 +192,6 @@ pub fn merge_settings(mut settings: Value, wanted: &[&str], advisor: Option<&str
         }
         let Some(needed) = gap(&settings, file, matcher) else { continue };
         add_group(&mut settings, file, event, needed.as_deref());
-    }
-    // `advisorModel` is Claude Code's own key, not this app's — it decides which model
-    // answers /advisor and has nothing to do with the sessions the dashboard launches.
-    // It rides this path because this is the one place that edits settings.json with the
-    // result shown first and a backup taken. An empty choice means "leave it alone",
-    // never "clear it".
-    if let Some(m) = advisor.map(str::trim).filter(|m| !m.is_empty()) {
-        if !settings.is_object() {
-            settings = json!({});
-        }
-        settings
-            .as_object_mut()
-            .unwrap()
-            .insert("advisorModel".into(), json!(m));
     }
     settings
 }
@@ -332,94 +211,6 @@ pub fn launch_hooks(user_settings: &Value) -> Option<Value> {
         }
     }
     out.get("hooks").cloned()
-}
-
-#[derive(Serialize)]
-pub struct WirePreview {
-    pub before: String,
-    pub after: String,
-    /// Nothing to do — every requested hook is already referenced.
-    pub unchanged: bool,
-    pub settings_path: String,
-}
-
-/// The exact before/after the user approves. Pretty-printed both sides so the UI can diff
-/// them line by line and the user reads real JSON, not a description of it.
-pub fn wire_preview(wanted: Vec<String>, advisor: Option<String>) -> Result<WirePreview, String> {
-    wire_preview_at(&settings_path(), wanted, advisor)
-}
-
-fn wire_preview_at(
-    path: &std::path::Path,
-    wanted: Vec<String>,
-    advisor: Option<String>,
-) -> Result<WirePreview, String> {
-    let refs: Vec<&str> = wanted.iter().map(String::as_str).collect();
-    let before_val = read_settings_at(path)?;
-    let after_val = merge_settings(before_val.clone(), &refs, advisor.as_deref());
-    let before = serde_json::to_string_pretty(&before_val).map_err(|e| e.to_string())?;
-    let after = serde_json::to_string_pretty(&after_val).map_err(|e| e.to_string())?;
-    Ok(WirePreview {
-        unchanged: before == after,
-        before,
-        after,
-        settings_path: path.to_string_lossy().into_owned(),
-    })
-}
-
-/// Write the merged settings, after copying the current file aside. The backup is the
-/// undo: this is the one file in the system where "I can put it back" has to be literally
-/// true, so it is made before the write and its path is returned even when the write then
-/// fails.
-pub fn wire(wanted: Vec<String>, advisor: Option<String>) -> Result<Value, String> {
-    wire_at(&settings_path(), wanted, advisor)
-}
-
-fn wire_at(path: &std::path::Path, wanted: Vec<String>, advisor: Option<String>) -> Result<Value, String> {
-    let refs: Vec<&str> = wanted.iter().map(String::as_str).collect();
-    let before = read_settings_at(path)?;
-    let after = merge_settings(before.clone(), &refs, advisor.as_deref());
-    if before == after {
-        return Ok(json!({ "ok": true, "unchanged": true, "backup": Value::Null }));
-    }
-    let mut backup = Value::Null;
-    if path.is_file() {
-        let stamp = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_secs())
-            .unwrap_or(0);
-        let dest = path.with_file_name(format!("settings.json.ao-backup-{stamp}"));
-        fs::copy(path, &dest).map_err(|e| format!("could not back up settings.json: {e}"))?;
-        backup = json!(dest.to_string_lossy());
-    }
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(|e| e.to_string())?;
-    }
-    let body = serde_json::to_string_pretty(&after).map_err(|e| e.to_string())?;
-    crate::atomic_write(path, &format!("{body}\n"))?;
-    Ok(json!({ "ok": true, "unchanged": false, "backup": backup }))
-}
-
-// ── The Tauri commands. Thin on purpose: the functions above are the testable surface,
-// these are the names the wrapper invokes (tauri-api.js) and generate_handler! registers.
-
-/// The two shipped hooks: is each script on disk, and does settings.json already run it?
-#[tauri::command]
-pub fn hooks_status() -> Vec<HookStatus> {
-    status()
-}
-
-/// The exact before/after of ~/.claude/settings.json, for the user to approve. Produced by
-/// the same merge that performs the write, so what is shown is what happens.
-#[tauri::command]
-pub fn hooks_wire_preview(files: Vec<String>, advisor: Option<String>) -> Result<WirePreview, String> {
-    wire_preview(files, advisor)
-}
-
-/// Write the approved settings.json, after copying the current one aside.
-#[tauri::command]
-pub fn wire_hooks(files: Vec<String>, advisor: Option<String>) -> Result<Value, String> {
-    wire(files, advisor)
 }
 
 #[cfg(test)]
@@ -446,7 +237,7 @@ mod tests {
         assert!(hooks.get("Stop").is_some() && hooks.get("PreCompact").is_some() && hooks.get("SessionStart").is_some());
         // Every shipped hook wired → nothing to inject, not an empty object.
         let all: Vec<&str> = SHIPPED.iter().map(|(f, _, _, _)| *f).collect();
-        let wired = merge_settings(json!({}), &all, None);
+        let wired = merge_settings(json!({}), &all);
         assert!(launch_hooks(&wired).is_none());
         // No settings at all → all five.
         let none = launch_hooks(&json!({})).unwrap();
@@ -467,20 +258,20 @@ mod tests {
         assert!(is_wired(&theirs, PR_ATTACH));
         assert!(!pr_attach_sees_mcp(&theirs));
         assert_eq!(gap(&theirs, PR_ATTACH, Some("Bash|mcp__.*__create_pull_request")), Some(Some(PR_ATTACH_MCP_ONLY.to_string())));
-        let out = merge_settings(theirs.clone(), &[PR_ATTACH], None);
+        let out = merge_settings(theirs.clone(), &[PR_ATTACH]);
         let groups = out["hooks"]["PostToolUse"].as_array().unwrap();
         assert_eq!(groups.len(), 2);
         assert_eq!(groups[0], theirs["hooks"]["PostToolUse"][0], "their Bash group is byte-identical");
         assert_eq!(groups[1]["matcher"], PR_ATTACH_MCP_ONLY);
         assert!(groups[1]["hooks"][0]["command"].as_str().unwrap().contains("pr_attach.py"));
         // Now fully declared: a second merge changes nothing, and nothing is left to inject.
-        assert_eq!(merge_settings(out.clone(), &[PR_ATTACH], None), out);
+        assert_eq!(merge_settings(out.clone(), &[PR_ATTACH]), out);
         assert!(gap(&out, PR_ATTACH, None).is_none());
     }
 
     #[test]
     fn merge_adds_both_entries_in_the_shape_claude_code_expects() {
-        let out = merge_settings(json!({}), &["pr_attach.py", "learn_nudge.py"], None);
+        let out = merge_settings(json!({}), &["pr_attach.py", "learn_nudge.py"]);
         let post = &out["hooks"]["PostToolUse"];
         assert_eq!(post[0]["matcher"], "Bash|mcp__.*__create_pull_request", "PostToolUse is matcher-scoped: gh in Bash, or the MCP create tool");
         assert!(post[0]["hooks"][0]["command"]
@@ -499,8 +290,8 @@ mod tests {
     // per PR and no way to tell which line to delete.
     #[test]
     fn merging_twice_changes_nothing_the_second_time() {
-        let once = merge_settings(json!({}), &["pr_attach.py", "learn_nudge.py"], None);
-        let twice = merge_settings(once.clone(), &["pr_attach.py", "learn_nudge.py"], None);
+        let once = merge_settings(json!({}), &["pr_attach.py", "learn_nudge.py"]);
+        let twice = merge_settings(once.clone(), &["pr_attach.py", "learn_nudge.py"]);
         assert_eq!(once, twice);
     }
 
@@ -517,7 +308,7 @@ mod tests {
                 { "matcher": "Bash|mcp__.*__create_pull_request", "hooks": [ { "type": "command", "command": "mine.sh" } ] }
             ] }
         });
-        let out = merge_settings(existing, &["pr_attach.py"], None);
+        let out = merge_settings(existing, &["pr_attach.py"]);
         let groups = out["hooks"]["PostToolUse"].as_array().unwrap();
         assert_eq!(groups.len(), 2, "no third group");
         assert_eq!(groups[0]["hooks"].as_array().unwrap().len(), 1, "the plain Bash group is untouched");
@@ -534,7 +325,7 @@ mod tests {
                 { "hooks": [ { "type": "command", "command": "uv run ~/.claude/hooks/learn_nudge.py" } ] }
             ] }
         });
-        let out = merge_settings(custom.clone(), &["learn_nudge.py"], None);
+        let out = merge_settings(custom.clone(), &["learn_nudge.py"]);
         assert_eq!(out, custom);
     }
 
@@ -546,7 +337,7 @@ mod tests {
             "permissions": { "deny": ["Read(**/.env)"] },
             "hooks": { "Stop": [ { "hooks": [ { "type": "command", "command": "say done" } ] } ] }
         });
-        let out = merge_settings(mine.clone(), &["pr_attach.py"], None);
+        let out = merge_settings(mine.clone(), &["pr_attach.py"]);
         assert_eq!(out["statusLine"], mine["statusLine"]);
         assert_eq!(out["permissions"], mine["permissions"]);
         assert_eq!(out["hooks"]["Stop"], mine["hooks"]["Stop"]);
@@ -555,49 +346,10 @@ mod tests {
     // A settings.json that is not an object (empty file, a stray array) must not panic.
     #[test]
     fn a_malformed_settings_object_is_replaced_rather_than_panicking() {
-        let out = merge_settings(json!([1, 2, 3]), &["pr_attach.py"], None);
+        let out = merge_settings(json!([1, 2, 3]), &["pr_attach.py"]);
         assert!(out["hooks"]["PostToolUse"].is_array());
     }
 
-    // One trailing comma must not cost the user their permissions: an unparseable
-    // settings.json is refused, by the preview and by the write, and left as it was.
-    #[test]
-    fn an_unparseable_settings_file_is_refused_and_left_untouched() {
-        let dir = std::env::temp_dir().join(format!("ao-hooks-bad-{}", std::process::id()));
-        fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("settings.json");
-        let text = "{ \"permissions\": { \"deny\": [\"Read(**/.env)\"] }, }\n";
-        fs::write(&path, text).unwrap();
-        let wanted = vec!["pr_attach.py".to_string()];
-
-        let preview = wire_preview_at(&path, wanted.clone(), None);
-        let wired = wire_at(&path, wanted, None);
-        let after = fs::read_to_string(&path).unwrap();
-        let backups = fs::read_dir(&dir).unwrap().count();
-        let _ = fs::remove_dir_all(&dir);
-
-        assert!(preview.is_err(), "preview accepted an unparseable file");
-        assert!(wired.is_err(), "wire accepted an unparseable file");
-        assert!(wired.unwrap_err().contains("settings.json"));
-        assert_eq!(after, text);
-        assert_eq!(backups, 1, "no backup should be made when nothing is written");
-    }
-
-    // A missing settings.json is a fresh install, not an error.
-    #[test]
-    fn a_missing_settings_file_is_wired_from_scratch() {
-        let dir = std::env::temp_dir().join(format!("ao-hooks-none-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
-        let path = dir.join("settings.json");
-        let out = wire_at(&path, vec!["pr_attach.py".to_string()], None);
-        let written = fs::read_to_string(&path).ok();
-        let _ = fs::remove_dir_all(&dir);
-        assert!(out.is_ok(), "{out:?}");
-        assert!(written.unwrap().contains("pr_attach"));
-    }
-
-    // The Skills & hooks step shows this line; it must name the tiers ao_autosave.py
-    // actually uses (CONTEXT_TIERS = (75, 90)), not an older pair.
     #[test]
     fn the_autosave_description_names_the_real_context_tiers() {
         let (_, _, _, describes) =
@@ -612,26 +364,13 @@ mod tests {
     fn the_checkpoint_relay_ships_on_user_prompt_submit() {
         let relay = SHIPPED.iter().find(|(f, ..)| *f == "ao_checkpoint_relay.py").expect("relay is shipped");
         assert_eq!(relay.1, "UserPromptSubmit");
-        assert!(HOOKS.get_file("ao_checkpoint_relay.py").is_some(), "the script is bundled");
-    }
-
-    #[test]
-    fn the_advisor_model_is_set_only_when_one_was_chosen() {
-        // No choice → the key is left exactly as it was, set or unset.
-        assert_eq!(merge_settings(json!({}), &[], None).get("advisorModel"), None);
-        let had = json!({ "advisorModel": "fable" });
-        assert_eq!(merge_settings(had.clone(), &[], None), had);
-        assert_eq!(merge_settings(had.clone(), &[], Some("  ")), had, "blank is not a clear");
-        // A choice replaces it, and nothing else moves.
-        let out = merge_settings(json!({ "theme": "dark", "advisorModel": "fable" }), &[], Some("opus"));
-        assert_eq!(out["advisorModel"], "opus");
-        assert_eq!(out["theme"], "dark");
+        assert!(crate::plugin::hook_file("ao_checkpoint_relay.py").is_some(), "the script is bundled");
     }
 
     #[test]
     fn every_shipped_hook_is_actually_embedded_in_this_build() {
         for (file, _, _, _) in SHIPPED {
-            assert!(HOOKS.get_file(file).is_some(), "{file} not embedded");
+            assert!(crate::plugin::hook_file(file).is_some(), "{file} not embedded");
         }
     }
 }

@@ -4,12 +4,12 @@ description: >-
   Bring a session's tickets and pull requests back in line with reality — run UNATTENDED by
   the dashboard's Sync button. Reads the tracker for each ticket's current status and asks
   `gh` for the pull requests that belong to this session's work, then rewrites the
-  frontmatter, dropping the extra tickets the user is not assigned to. Touches nothing else. Trigger on "/sync-refs <notes_path>".
+  frontmatter, dropping the extra tickets the user is not assigned to. Touches nothing else. Trigger on "/ao:sync-refs <notes_path>".
 allowed-tools: Bash Read Edit
 argument-hint: "<notes_path>"
 ---
 
-# /sync-refs — realign a session's tickets and PRs
+# /ao:sync-refs — realign a session's tickets and PRs
 
 The dashboard's **Sync** button, run with `--print`, so **nothing may ask a question**.
 
@@ -24,7 +24,7 @@ frontmatter keys and stops.
 ## Arguments
 
 ```
-/sync-refs <notes_path>
+/ao:sync-refs <notes_path>
 ```
 
 `<notes_path>` is not an existing file → print one line saying so and stop. Never guess a
@@ -138,7 +138,7 @@ same ticket is exactly what used to land in the user's session. Pass every candi
 already listed through one call; it prints those to keep:
 
 ```bash
-python3 ~/.claude/skills/lib/pr_mine.py keep <url> <url> ...
+python3 ${CLAUDE_PLUGIN_ROOT}/skills/lib/pr_mine.py keep <url> <url> ...
 ```
 
 "The user" is every account `gh` is logged in with. A PR no account can read is dropped.

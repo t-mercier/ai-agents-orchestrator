@@ -3,7 +3,8 @@ mod pty;
 mod reader;
 mod git;
 mod terminal;
-mod skills;
+mod plugin;
+mod legacy_install;
 mod hooks;
 mod onboarding;
 mod statusline;
@@ -24,6 +25,13 @@ mod dock;
 use tauri::{Manager, Emitter};
 use serde_json::Value;
 
+/// The arguments every interactive session this app launches gets: the app's commands
+/// (`--plugin-dir`, see `plugin`) and its status line and hooks (`--settings`). Either part
+/// is dropped on its own when it cannot be prepared, and the launch goes on without it.
+pub(crate) fn launch_args() -> String {
+    format!("{}{}", plugin::arg(), launch_settings_arg())
+}
+
 /// Build a `--settings '<path>'` argument (with leading space) for every session this app
 /// launches, or return an empty string if the file cannot be written (the launch then
 /// proceeds without injection). The file, `launch-settings.json` under
@@ -37,9 +45,9 @@ use serde_json::Value;
 ///   auto-save, the post-compaction reminder, the PR attach and the learn nudge reach a
 ///   session without anyone editing settings.json.
 ///
-/// Headless runs (`wrap_session`, imports, `/sync-refs`) deliberately do not pass this
+/// Headless runs (`wrap_session`, imports, `/ao:sync-refs`) deliberately do not pass this
 /// argument, and export `AO_HEADLESS=1` besides, which the `ao_*` hooks honour — so even a
-/// user who wired them globally never has an agent-in-a-pipe blocked into a /save-session
+/// user who wired them globally never has an agent-in-a-pipe blocked into a /ao:save-session
 /// after its close line.
 pub(crate) fn launch_settings_arg() -> String {
     let config_dir = config::home().join(".config").join("ai-agents-orchestrator");
@@ -244,7 +252,7 @@ pub(crate) fn validate_root_override(cfg: &serde_json::Value, want_root: &str) -
 /// The ` --root "<space>"` suffix of a skill prompt, or "" for no override. Double-quoted
 /// so a space name with a space in it stays one argument; validate_root_override has
 /// already refused every char that could break the quoting.
-/// ` --start-in "<folder>"` when +New was given a folder to start in, so /start-session
+/// ` --start-in "<folder>"` when +New was given a folder to start in, so /ao:start-session
 /// records it in the frontmatter and Resume can go back there; empty for the space root.
 /// A folder whose name holds a double quote or a control character is not recorded: the
 /// skill could not read it back, and the conversation's first folder stands in for it.
@@ -288,11 +296,11 @@ fn open_in_terminal(cwd: String, session_id: String) -> Result<(), String> {
         return Err("invalid session id".into());
     }
     // Closed sessions may send an empty/relative cwd — only cd when it's absolute.
-    // --permission-mode auto: a resumed session must be able to run /close-session and
-    // /save-session, which WRITE notes.md (and so bail in plan mode at their Step 0). Plan
+    // --permission-mode auto: a resumed session must be able to run /ao:close-session and
+    // /ao:save-session, which WRITE notes.md (and so bail in plan mode at their Step 0). Plan
     // mode would leave the session perpetually "stale" because the close never records.
     // Matches +New / Import (which already force auto for the same reason).
-    let settings_arg = launch_settings_arg();
+    let settings_arg = launch_args();
     let session_id = resume_target(&session_id);
     let cmd = if std::path::Path::new(&cwd).is_absolute() {
         format!(
@@ -409,14 +417,14 @@ fn branch_target_error(branch_given: bool, dir_given: bool, dir_is_git: bool) ->
     None
 }
 
-/// Launch a NEW session: open `claude` + the `/start-session` skill. Default (external)
+/// Launch a NEW session: open `claude` + the `/ao:start-session` skill. Default (external)
 /// opens a new iTerm tab; `embedded` instead returns the command + the notes.md path the
 /// skill will create, so the dashboard can run it in an in-app pty (the renderer keys the
 /// embedded terminal by that notesPath — see the embedded branch).
 /// Launches from the chosen folder when given — any folder, not only a git checkout —
 /// else the category's scope root. A Branch additionally requires that folder to be a
 /// checkout, and is checked out there so the session starts on it. The app writes nothing
-/// itself — /start-session creates the notes folder (ADR-001/ADR-012). Category must pass
+/// itself — /ao:start-session creates the notes folder (ADR-001/ADR-012). Category must pass
 /// the strict token regex AND exist in config. Folder/branch are pre-flight-validated so
 /// errors surface in the form, not as a dead iTerm tab.
 #[tauri::command(async)]
@@ -437,7 +445,7 @@ fn start_session(
     let cfg = config::load();
     // Optional space (root) override — disambiguates a category present in 2+ spaces,
     // and decides the launch dir + the `--root` the skill writes under. Must be a
-    // declared root free of quote/shell chars (it rides the /start-session prompt).
+    // declared root free of quote/shell chars (it rides the /ao:start-session prompt).
     let want_root = root.trim();
     validate_root_override(&cfg, want_root)?;
     let cats = cfg.get("categories").and_then(serde_json::Value::as_array);
@@ -483,7 +491,7 @@ fn start_session(
     }
 
     // Optional reviewed-PR link (REVIEW sessions). Validated up front; appended as a
-    // `--pr <url>` token the /start-session skill recognises and writes to the frontmatter.
+    // `--pr <url>` token the /ao:start-session skill recognises and writes to the frontmatter.
     let pr = pr_link.trim();
     if !pr.is_empty() && !is_pr_url(pr) {
         return Err("not a GitHub PR URL (https://github.com/owner/repo/pull/N)".into());
@@ -502,9 +510,8 @@ fn start_session(
             agent, session_id: &session_id, category: &category, ticket: &safe_ticket, name: &safe_name,
             pr_link: pr, start_in: agents::session::one_line(&start_in_s)?, started_at: &started_at, today: &today,
         }))?;
-        // The first prompt names ao_ask.py (other models), which lives in skills/lib: installed
-        // here, since a Codex- or Copilot-only machine may never have run a skills sync.
-        let _ = skills::ensure_lib();
+        // The first prompt names ao_ask.py (other models), which lives in the plugin's lib.
+        let _ = plugin::ensure();
         let model = config::agent_model(&config::load(), agent);
         let line = agents::session::new_line(agent, &session_id, &agents::session::first_prompt(&safe_name, &notes_path), &model);
         let checkout = if branch.is_empty() { String::new() } else { format!("git checkout {} -- && ", pty::shell_quote(branch)) };
@@ -512,12 +519,12 @@ fn start_session(
         return Ok(serde_json::json!({ "command": command, "notesPath": notes_path, "cwd": dir, "agent": agent.as_str() }));
     }
 
-    // /start-session parses: <CATEGORY> [<TICKET>] <name> [--pr <url>] [--root "<space>"] [--start-in "<dir>"]
+    // /ao:start-session parses: <CATEGORY> [<TICKET>] <name> [--pr <url>] [--root "<space>"] [--start-in "<dir>"]
     let parts: Vec<&str> = [category.as_str(), safe_ticket.as_str(), safe_name.as_str()]
         .into_iter()
         .filter(|p| !p.is_empty())
         .collect();
-    let mut prompt = format!("/start-session {}", parts.join(" "));
+    let mut prompt = format!("/ao:start-session {}", parts.join(" "));
     if !pr.is_empty() {
         prompt.push_str(&format!(" --pr {pr}"));
     }
@@ -526,13 +533,13 @@ fn start_session(
     prompt.push_str(&root_flag(want_root));
     prompt.push_str(&start_in_flag(dir_abs.as_deref()));
     let model_flag = pty::model_flag();
-    // Start NEW sessions in auto mode. /start-session must WRITE notes.md + register the
+    // Start NEW sessions in auto mode. /ao:start-session must WRITE notes.md + register the
     // session in active-sessions.json — plan mode BLOCKS that (the skill aborts at its
     // mode check), so a +New in plan mode silently does nothing. `--permission-mode auto`
     // forces a writable mode regardless of the user's persisted default. (Resume/Restart
     // keep the session's own mode — this is only for fresh sessions.) `auto` is a fixed
     // literal, no quoting needed.
-    let settings_arg = launch_settings_arg();
+    let settings_arg = launch_args();
     let claude = format!(
         "claude{} --permission-mode auto{} {}",
         model_flag,
@@ -562,7 +569,7 @@ fn start_session(
     };
     if embedded {
         // Embedded: the dashboard runs `cmd` itself in an in-app pty (not iTerm), so
-        // return the command verbatim + the notes.md path the /start-session skill WILL
+        // return the command verbatim + the notes.md path the /ao:start-session skill WILL
         // create. The renderer keys the embedded terminal by that notesPath — which is
         // the session's eventual sessionKey — so the card links to its terminal with no
         // re-key, and pty_spawn's idempotency guard (keyed on it) blocks a double-client.
@@ -577,7 +584,7 @@ fn start_session(
 }
 
 /// Where a new session's notes.md goes: <category root>/<CATEGORY>/<folder>/notes.md,
-/// folder = ticket || slugify(name). It MUST match the /start-session skill's TARGET_DIR
+/// folder = ticket || slugify(name). It MUST match the /ao:start-session skill's TARGET_DIR
 /// (aoconfig.py `dir`), which writes a Claude Code session's notes; slugify is
 /// byte-faithful to the skill's slug(). The app writes a Codex or Copilot session's notes
 /// itself, at the same place.
@@ -593,7 +600,7 @@ fn predicted_notes_path(cfg: &serde_json::Value, cat_def: &serde_json::Value, ca
     Ok(format!("{base}/{category}/{folder}/notes.md"))
 }
 
-/// Slugify a session NAME into a folder slug, byte-faithful to the /start-session skill's
+/// Slugify a session NAME into a folder slug, byte-faithful to the /ao:start-session skill's
 /// `slug()` = `tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+|-+$//g'`.
 /// ASCII-ONLY on purpose (matches `sed` under the C locale): non-ASCII chars become a
 /// dash, e.g. "Café" → "caf", "réseau" → "r-seau". Used by embedded start_session to
@@ -642,12 +649,12 @@ pub(crate) fn category_root_dir(cfg: &serde_json::Value, cat_def: &serde_json::V
     home.to_string()
 }
 
-/// Reopen a closed/archived session: launch `claude` + the `/restart-session` skill, which
+/// Reopen a closed/archived session: launch `claude` + the `/ao:restart-session` skill, which
 /// reloads the session's notes into a fresh session and re-registers it as active
 /// (un-archiving it). Launcher only — the app writes nothing (ADR-001/ADR-012).
-/// Distinct from resume: `/restart-session` reloads the notes summary, not the raw transcript,
+/// Distinct from resume: `/ao:restart-session` reloads the notes summary, not the raw transcript,
 /// so it works for sessions with no recorded sessionId (e.g. "to fill").
-/// Why a session cannot be restarted with Claude Code's `/restart-session`, or None. The
+/// Why a session cannot be restarted with Claude Code's `/ao:restart-session`, or None. The
 /// skill points the notes at a new Claude Code session; on a Codex or Copilot session that
 /// left `agent:` naming the other tool while `session_id` names a Claude conversation. A
 /// collab has no terminal to restart in.
@@ -679,7 +686,7 @@ fn restore_session(slug: String, session_id: String) -> Result<(), String> {
     {
         return Err(why);
     }
-    // cd into the session's launch dir so /restart-session lands in the right place.
+    // cd into the session's launch dir so /ao:restart-session lands in the right place.
     // Prefer the transcript's launch cwd; for closed/archived sessions (no transcript)
     // fall back to the session's SPACE root resolved from its notes.md location — NOT
     // $HOME, so a Work session restarts in Work. $HOME only if even that can't be found.
@@ -687,11 +694,11 @@ fn restore_session(slug: String, session_id: String) -> Result<(), String> {
         .or_else(|| reader::resolve_slug_cwd(&slug))
         .unwrap_or_else(|| config::home().to_string_lossy().into_owned());
 
-    let prompt = format!("/restart-session {slug}");
-    // --permission-mode auto: /restart-session writes (re-registers + checks out the
-    // branch) and the reopened session must be able to /close-session later — both bail in
+    let prompt = format!("/ao:restart-session {slug}");
+    // --permission-mode auto: /ao:restart-session writes (re-registers + checks out the
+    // branch) and the reopened session must be able to /ao:close-session later — both bail in
     // plan mode. Matches +New / Import / Resume.
-    let settings_arg = launch_settings_arg();
+    let settings_arg = launch_args();
     let cmd = format!(
         "cd {} && claude{} --permission-mode auto{} {}",
         pty::shell_quote(&dir),
@@ -898,7 +905,7 @@ pub(crate) fn notes_md_under_root(notes_path: &str) -> Result<std::path::PathBuf
 
 /// A GitHub pull-request URL: `https://github.com/<owner>/<repo>/pull/<number>`,
 /// optionally followed by `/…`, `#…` or `?…`. No whitespace (also keeps it safe to
-/// embed in the /start-session shell command, which we shell-quote anyway).
+/// embed in the /ao:start-session shell command, which we shell-quote anyway).
 fn is_pr_url(url: &str) -> bool {
     if url.chars().any(|c| c.is_whitespace()) {
         return false;
@@ -979,7 +986,7 @@ pub(crate) fn set_frontmatter_links(content: &str, singular: &str, plural: &str,
 }
 
 /// Append an ARCHIVED bullet at the end of the `## Session history` section
-/// (creating the section if absent). Pure + unit-tested — mirrors what /archive-session
+/// (creating the section if absent). Pure + unit-tested — mirrors what /ao:archive-session
 /// writes. The dashboard classifies a session as Archived from any history line
 /// containing "ARCHIVED" (reader.rs::session_history_info).
 pub(crate) fn stamp_archived(content: &str, line: &str) -> String {
@@ -1111,7 +1118,7 @@ pub(crate) fn remove_registry_entries_for(notes_path: &str) -> Result<(), String
 /// entry whose own field is exactly `ARCHIVED` (what stamp_archived writes) — prose that
 /// merely mentions the word is preserved, matching reader.rs::session_history_info. Pure +
 /// unit-tested; idempotent, so it's safe to run on every resume. Mirrors the un-archive
-/// step of the /restart-session skill.
+/// step of the /ao:restart-session skill.
 pub(crate) fn strip_archived(content: &str) -> String {
     let kept: Vec<&str> = content
         .lines()
@@ -1143,7 +1150,7 @@ fn unarchive_session(notes_path: String) -> Result<(), String> {
 
 /// Archive a session FROM THE DASHBOARD (ADR-013 — the app's one source-of-truth
 /// write, a deliberate derogation from ADR-001): stamps ARCHIVED into notes.md and
-/// drops the session from active-sessions.json. Mirrors the /archive-session skill. Writes
+/// drops the session from active-sessions.json. Mirrors the /ao:archive-session skill. Writes
 /// are atomic and confined to a real notes.md under a configured root.
 #[tauri::command(async)]
 fn archive_session(notes_path: String) -> Result<(), String> {
@@ -1239,15 +1246,15 @@ fn set_tickets(notes_path: String, tickets: Vec<String>) -> Result<(), String> {
     atomic_write(&abs, &set_frontmatter_links(&content, "ticket", "tickets", &tickets))
 }
 
-/// Has this session's notes.md been freshly wrapped up (a `/close-session` write) since
-/// `since_ms`? The embedded "End session" button injects `/close-session` into the live
+/// Has this session's notes.md been freshly wrapped up (a `/ao:close-session` write) since
+/// `since_ms`? The embedded "End session" button injects `/ao:close-session` into the live
 /// pty, then polls this until the wrap-up is written — then it kills the pty so the
 /// session moves to Closed (not stale). Read-only, confined to a notes.md under a root.
 ///
 /// Requires the latest Session history entry to be a close stamped at or after the minute
 /// `since_ms` falls in — NOT merely "status closed + file touched", and not merely "closed
 /// today". A session with a pre-existing close entry, even one from this morning, already
-/// reads as "closed", so /close-session's early section writes (Decisions/Files) bump the
+/// reads as "closed", so /ao:close-session's early section writes (Decisions/Files) bump the
 /// mtime and would trip a weaker check BEFORE it appends the fresh close line — killing
 /// the pty mid-wrap-up, so the new summary is lost.
 #[tauri::command]
@@ -1260,7 +1267,7 @@ fn notes_closed_since(notes_path: String, since_ms: f64) -> Result<bool, String>
         .map(|d| d.as_millis() as f64)
         .unwrap_or(0.0);
     if mtime_ms + 1000.0 < since_ms {
-        return Ok(false); // not written since we injected /close-session
+        return Ok(false); // not written since we injected /ao:close-session
     }
     let content = std::fs::read_to_string(&abs).map_err(|e| e.to_string())?;
     let Some(since_stamp) = local_stamp_at((since_ms / 1000.0) as i64) else {
@@ -1292,12 +1299,12 @@ pub(crate) fn local_stamp_at(secs: i64) -> Option<String> {
 }
 
 /// Stamp a close marker directly into the session's notes.md history — the guaranteed
-/// fallback for the "End session" button when `/close-session` produced no fresh wrap-up
+/// fallback for the "End session" button when `/ao:close-session` produced no fresh wrap-up
 /// (nothing new to summarise, or it was in plan mode). Ensures the session lands in
 /// **Closed**, not stale, even without an AI summary.
 ///
 /// `since_ms` is when this Close began. A close stamped at or after it (the one
-/// /close-session or /wrap-session just wrote) is not doubled; an earlier close, even from
+/// /ao:close-session or /ao:wrap-session just wrote) is not doubled; an earlier close, even from
 /// this morning, does not count, or a session reopened and closed again the same day would
 /// land Stale. Without it, the Close is taken to begin now. Mirrors archive_session's
 /// confined atomic write.
@@ -1324,7 +1331,7 @@ fn close_marker(content: &str, since_stamp: &str, date: &str, time: &str) -> Opt
     }
     // `?? → HH:MM` is the legacy close shape is_wrapped_up recognises (no session id needed).
     let line =
-        format!("- {date} ?? → {time} | closed from the dashboard (ended without a /close-session summary)");
+        format!("- {date} ?? → {time} | closed from the dashboard (ended without a /ao:close-session summary)");
     Some(stamp_archived(content, &line))
 }
 
@@ -1333,8 +1340,8 @@ fn close_marker(content: &str, since_stamp: &str, date: &str, time: &str) -> Opt
 /// ceiling only exists so a hung `claude` can't leave the button spinning forever.
 pub(crate) const WRAP_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(300);
 
-/// Wrap up a session the way `/close-session` would, but with nobody watching: resume it
-/// with `--print` and let `/wrap-session` write the real summary into notes.md.
+/// Wrap up a session the way `/ao:close-session` would, but with nobody watching: resume it
+/// with `--print` and let `/ao:wrap-session` write the real summary into notes.md.
 ///
 /// `--resume` runs the conversation under a NEW session id, so the skill cannot resolve
 /// "the current session" itself — notes.md and the ORIGINAL id are passed as arguments,
@@ -1368,11 +1375,12 @@ fn wrap_session(notes_path: String, session_id: String, cwd: String) -> Result<S
     // Through a login shell: launched from Finder, the app's PATH does not contain
     // `claude` (same reason pty.rs spawns `$SHELL -ilc`).
     let inner = format!(
-        "cd {} && AO_HEADLESS=1 claude --resume {}{} --permission-mode acceptEdits -p {}",
+        "cd {} && AO_HEADLESS=1 claude --resume {}{}{} --permission-mode acceptEdits -p {}",
         pty::shell_quote(&cwd),
         pty::shell_quote(&session_id),
         pty::model_flag(),
-        pty::shell_quote(&format!("/wrap-session {} {}", abs.display(), session_id)),
+        plugin::arg(),
+        pty::shell_quote(&format!("/ao:wrap-session {} {}", abs.display(), session_id)),
     );
     let shell = crate::shell::user_shell();
     let mut child = match std::process::Command::new(&shell)
@@ -1604,7 +1612,7 @@ pub fn run() {
             }
             // One-time startup diagnostic: a missing scan root means the app will
             // silently show no sessions there — the #1 confusing first-run state.
-            // Surface it (don't fail) so a tester who skipped install.sh sees why.
+            // Surface it (don't fail) so the log says why.
             let cfg = config::load();
             for r in cfg.get("roots").and_then(serde_json::Value::as_array).unwrap_or(&vec![]) {
                 if let Some(path) = r.get("path").and_then(serde_json::Value::as_str) {
@@ -1612,7 +1620,7 @@ pub fn run() {
                         let name = r.get("name").and_then(serde_json::Value::as_str).unwrap_or("(unknown)");
                         eprintln!(
                             "[ai-agents-orchestrator] configured root '{name}' path '{path}' does not exist — \
-                             sessions there won't be found (run scripts/install.sh, or set it in Settings)"
+                             sessions there won't be found (set it in Settings)"
                         );
                     }
                 }
@@ -1675,16 +1683,8 @@ pub fn run() {
             prstatus::sync_refs,
             can_reveal_terminal,
             reveal_terminal,
-            hooks::hooks_status,
-            hooks::hooks_wire_preview,
-            hooks::wire_hooks,
-            hooks::advisor_model,
             get_usage,
-            skills::install_skills,
-            skills::skills_status,
-            skills::sync_skills,
-            skills::checkout_update,
-            skills::update_from_checkout,
+            legacy_install::prepare_plugin,
             brutus::brutus_ask,
             brutus::brutus_cancel,
             brutus::brutus_reset,
@@ -2274,13 +2274,13 @@ mod tests {
         let out = close_marker(morning, "2026-09-24 15:30", "2026-09-24", "15:31").expect("a marker is written");
         assert!(out.contains("2026-09-24 ?? → 15:31 | closed from the dashboard"));
         assert_eq!(reader::session_history_info(&out).0, "closed");
-        // A close written since this Close began (by /close-session) is not doubled.
+        // A close written since this Close began (by /ao:close-session) is not doubled.
         let fresh = "## Session history\n- 2026-09-24 15:30 | session=abc | Fresh summary\n";
         assert!(close_marker(fresh, "2026-09-24 15:30", "2026-09-24", "15:31").is_none());
     }
 
     // A session closed in the morning and Ended again in the afternoon: the morning line
-    // must not count, or End kills the terminal in the middle of the new /close-session.
+    // must not count, or End kills the terminal in the middle of the new /ao:close-session.
     #[test]
     fn closed_since_needs_a_close_stamped_at_or_after_the_injection() {
         let notes = |line: &str| format!("## Session history\n{line}\n");
@@ -2334,7 +2334,7 @@ mod tests {
         std::fs::remove_dir_all(&tmp).ok();
     }
 
-    // /restart-session rewrites session_id with a Claude Code id; on a Codex notes that left
+    // /ao:restart-session rewrites session_id with a Claude Code id; on a Codex notes that left
     // `agent: codex` pointing at a Claude conversation, and the next Resume ran
     // `codex resume <claude id>`.
     #[test]

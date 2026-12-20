@@ -43,7 +43,7 @@ pub struct Finding {
 pub struct SessionFacts {
     pub notes_path: String,
     pub notes_exists: bool,
-    /// The frontmatter `session_id`, when it is a well-formed id (a `/start-session`
+    /// The frontmatter `session_id`, when it is a well-formed id (a `/ao:start-session`
     /// placeholder is None — that stub is the collision guard doing its job, not damage).
     pub fm_sid: Option<String>,
     pub fm_sid_has_transcript: bool,
@@ -64,8 +64,6 @@ pub struct Snapshot {
     pub sessions: Vec<SessionFacts>,
     /// `~/.claude/sessions/<pid>.json` files whose process is gone.
     pub stale_pidfiles: Vec<String>,
-    /// Skills that differ from their `.ao-base` snapshot — hand-edited since install.
-    pub drifted_skills: Vec<String>,
     /// Live session processes the registry has no entry for, as `(pid, cwd)`. Archiving
     /// de-registers a session by design, so a still-running one falls out of every
     /// registry-keyed view — including this scan's own session list.
@@ -85,7 +83,6 @@ pub const KIND_FRONTMATTER_SID: &str = "frontmatter_sid";
 pub const KIND_FINISHED_ALIVE: &str = "finished_alive";
 pub const KIND_CONTINUED: &str = "continued_elsewhere";
 pub const KIND_PIDFILE_STALE: &str = "pidfile_stale";
-pub const KIND_SKILL_DRIFT: &str = "skill_drift";
 pub const KIND_LIVE_UNREGISTERED: &str = "live_unregistered";
 pub const KIND_AGED: &str = "aged_transcripts";
 pub const KIND_ALLOW_BROAD: &str = "allow_broad";
@@ -211,21 +208,6 @@ pub fn findings(snap: &Snapshot) -> Vec<Finding> {
             detail: format!("{p} describes a session whose process is gone."),
             target: p.clone(),
             repair: Some("Delete the pidfile".into()),
-        });
-    }
-
-    // Reported, never repaired here: overwriting a hand-edit is exactly what the sync
-    // path exists to avoid, and it already archives before it writes. Doctor's job is to
-    // say the divergence is there.
-    for name in &snap.drifted_skills {
-        out.push(Finding {
-            id: format!("{KIND_SKILL_DRIFT}:{name}"),
-            kind: KIND_SKILL_DRIFT.into(),
-            severity: "info".into(),
-            title: format!("Skill '{name}' was edited by hand"),
-            detail: "It differs from the version the app installed. This skill is the app's — the next sync restores it. Want different behaviour? Copy it under another name and change that one.".into(),
-            target: name.clone(),
-            repair: None,
         });
     }
 
@@ -626,7 +608,7 @@ mod tests {
         assert_eq!(f[0].kind, KIND_REGISTRY_ORPHAN);
     }
 
-    /// The session she hit: `/close-session` ran, the terminal stayed open, and Resume
+    /// The session she hit: `/ao:close-session` ran, the terminal stayed open, and Resume
     /// then refused the only session she could see.
     #[test]
     fn closed_with_a_live_pid_is_broken_too() {
@@ -679,19 +661,10 @@ mod tests {
     }
 
     #[test]
-    fn drifted_skills_are_reported_without_a_repair() {
-        let snap = Snapshot { drifted_skills: vec!["skills-review".into()], ..Default::default() };
-        let f = findings(&snap);
-        assert_eq!(f[0].kind, KIND_SKILL_DRIFT);
-        assert!(f[0].repair.is_none(), "Doctor must not overwrite a hand-edit");
-    }
-
-    #[test]
     fn broken_sorts_ahead_of_untidy_and_info() {
         let snap = Snapshot {
             sessions: vec![SessionFacts { notes_exists: false, ..session("/gone/notes.md") }],
             stale_pidfiles: vec!["/s/1.json".into()],
-            drifted_skills: vec!["learn".into()],
             unregistered_live: Vec::new(),
             aged_ids: 3,
             security: Default::default(),
@@ -699,7 +672,7 @@ mod tests {
         };
         let got = findings(&snap);
         let sev: Vec<&str> = got.iter().map(|f| f.severity.as_str()).collect();
-        assert_eq!(sev, ["broken", "untidy", "info", "info"]);
+        assert_eq!(sev, ["broken", "untidy", "info"]);
     }
 
     #[test]
@@ -855,7 +828,6 @@ pub fn snapshot() -> Snapshot {
         sessions,
         stale_pidfiles,
         unregistered_live,
-        drifted_skills: crate::skills::drifted_skills(),
         aged_ids,
         security: crate::secaudit::gather(),
         context: crate::ctxbudget::gather(),
@@ -894,7 +866,7 @@ fn now_stamp() -> String {
 /// and `session_history_info` reads "closed" on the very next scan. The finding then
 /// reappears and the repair asks to be clicked twice. So: drop the marker, and if what
 /// surfaces still does not read as open, append an in-progress entry — the same line
-/// `/save-session` writes. Additive; no existing history line is ever rewritten.
+/// `/ao:save-session` writes. Additive; no existing history line is ever rewritten.
 pub fn reopen(content: &str, when: &str) -> String {
     let stripped = crate::strip_archived(content);
     if crate::reader::session_history_info(&stripped).0 == "stale" {
@@ -1047,8 +1019,8 @@ mod io_tests {
 fn real_store_scan() {
     let snap = snapshot();
     eprintln!(
-        "sessions={} stale_pidfiles={} drifted_skills={:?} aged={}",
-        snap.sessions.len(), snap.stale_pidfiles.len(), snap.drifted_skills, snap.aged_ids
+        "sessions={} stale_pidfiles={} aged={}",
+        snap.sessions.len(), snap.stale_pidfiles.len(), snap.aged_ids
     );
     for f in findings(&snap) {
         eprintln!("[{}] {} — {}\n      {}", f.severity, f.kind, f.title, f.detail);

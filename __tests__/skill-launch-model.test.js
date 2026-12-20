@@ -20,7 +20,7 @@ describe('decide — where a pinned skill runs', () => {
   })
 
   it('runs headless, resuming the session, when no terminal is open', () => {
-    expect(M.decide('save-session', dead())).toEqual({ mode: 'headless', prompt: '/save-session', resume: 'abc-123' })
+    expect(M.decide('save-session', dead())).toEqual({ mode: 'headless', prompt: '/ao:save-session', resume: 'abc-123' })
   })
 
   it('still runs headless without a resume when the session has no usable id', () => {
@@ -53,5 +53,20 @@ describe('tooltip — the button says what it will do before it does it', () => 
   })
   it('invites a pick on an empty slot', () => {
     expect(M.tooltip('', {})).toMatch(/pin a skill/i)
+  })
+})
+
+describe('the app skills, which a session runs as /ao:<name>', () => {
+  it('lists exactly the slash-command folders under skills/', () => {
+    const fs = require('fs')
+    const path = require('path')
+    const dir = path.join(__dirname, '..', 'skills')
+    const shipped = fs.readdirSync(dir).filter(n => n !== 'lib' && fs.existsSync(path.join(dir, n, 'SKILL.md'))).sort()
+    expect([...M.APP_SKILLS].sort()).toEqual(shipped)
+  })
+
+  it('runs an app skill through the plugin namespace and a user skill as is', () => {
+    expect(M.decide('save-session', live('idle')).input).toBe('/ao:save-session\r')
+    expect(M.decide('daily-ops', dead()).prompt).toBe('/daily-ops')
   })
 })

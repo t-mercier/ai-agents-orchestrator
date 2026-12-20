@@ -15,7 +15,7 @@ test('ending a wrap-up early tells close_session when the Close began', async ({
     await new Promise(r => setTimeout(r, 50))
     window._lastSessions = [...(window._lastSessions || []), { sessionId: 'S9', notesPath: '/w/BUG/x/notes.md' }]
     const before = Date.now()
-    window.closeTerminalPane()          // injects /close-session, starts waiting
+    window.closeTerminalPane()          // injects /ao:close-session, starts waiting
     await new Promise(r => setTimeout(r, 20))
     await window.closeTerminalPane()    // second click: end now, without a summary
     return { closes, before }

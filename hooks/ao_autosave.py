@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """Stop hook: make the checkpoint happen without anyone asking for it.
 
-/save-session writes the session's notes.md — decisions, files, open questions, a history
+/ao:save-session writes the session's notes.md — decisions, files, open questions, a history
 line. It only ever ran when someone typed it, and the moment it matters most (context
 nearly full, a compaction about to erase the detail) is the moment nobody remembers to.
 
 This hook runs when the model finishes a turn. When one of two conditions holds it speaks —
 either `{"systemMessage": …}`, which the model reads and acts on when it suits, or
 `{"decision": "block", "reason": …}`, which Claude Code feeds back as the next thing to do,
-so the model runs /save-session itself and then stops. Verified: a blocked Stop makes the
+so the model runs /ao:save-session itself and then stops. Verified: a blocked Stop makes the
 model act on the reason; on the second Stop `stop_hook_active` is set and this hook stays
 silent, so it cannot loop.
 
@@ -84,19 +84,19 @@ def decide(context, notes_mtime, transcript_mtime, state, now):
                 # "then stop" alone has been read as "wrap this up": a session was
                 # closed because its agent ran out of context, which took it out of the
                 # Running list without anyone asking. Say which of the two to run.
-                reason = ("Context is at {}% — run /save-session now to checkpoint "
+                reason = ("Context is at {}% — run /ao:save-session now to checkpoint "
                           "notes.md, then stop. Do NOT close the session: running out of "
                           "context is not the end of the work.".format(context))
                 return reason, True, {"tiers": sorted(tiers), "last": now}
             reason = ("Context is at {}%. A checkpoint is worth taking soon — run "
-                      "/save-session when the current step is finished.".format(context))
+                      "/ao:save-session when the current step is finished.".format(context))
             return reason, False, {"tiers": sorted(tiers), "last": now}
 
     if (notes_mtime and transcript_mtime and transcript_mtime > notes_mtime
             and now - notes_mtime >= STALE_SECONDS and now - last >= REPEAT_SECONDS):
         minutes = int((now - notes_mtime) // 60)
         reason = ("notes.md was last checkpointed {} min ago and the conversation has moved "
-                  "since — run /save-session when the current step is finished.".format(minutes))
+                  "since — run /ao:save-session when the current step is finished.".format(minutes))
         return reason, False, {"tiers": sorted(tiers), "last": now}
 
     if sorted(tiers) != stored:
@@ -122,8 +122,8 @@ def load_json(path, default):
 
 
 def main():
-    # The dashboard's own headless runs (wrap, import, /sync-refs) export this. Blocking an
-    # agent-in-a-pipe into a /save-session after its close line would be noise.
+    # The dashboard's own headless runs (wrap, import, /ao:sync-refs) export this. Blocking an
+    # agent-in-a-pipe into a /ao:save-session after its close line would be noise.
     if os.environ.get("AO_HEADLESS"):
         return
     try:

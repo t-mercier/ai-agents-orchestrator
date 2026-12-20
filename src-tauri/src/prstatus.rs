@@ -335,7 +335,7 @@ const AGENT_TIMEOUT: Duration = Duration::from_secs(300);
 /// The app cannot do this itself and should not try: reading ticket statuses needs tracker
 /// credentials it deliberately does not hold, and knowing which pull requests belong to a
 /// session needs judgement about branch names. An agent has both, through MCP and `gh`, so
-/// Sync runs `/sync-refs` headless and then re-reads the file.
+/// Sync runs `/ao:sync-refs` headless and then re-reads the file.
 ///
 /// No `--resume`: this needs the session's *frontmatter*, not its conversation, so loading
 /// a transcript would cost a great deal to learn nothing.
@@ -348,10 +348,11 @@ pub fn sync_refs(notes_path: String, cwd: String) -> Result<Value, String> {
         crate::config::home().to_string_lossy().to_string()
     };
     let inner = format!(
-        "cd {} && AO_HEADLESS=1 claude{} --permission-mode acceptEdits -p {}",
+        "cd {} && AO_HEADLESS=1 claude{}{} --permission-mode acceptEdits -p {}",
         crate::pty::shell_quote(&dir),
         crate::pty::model_flag(),
-        crate::pty::shell_quote(&format!("/sync-refs {}", abs.display())),
+        crate::plugin::arg(),
+        crate::pty::shell_quote(&format!("/ao:sync-refs {}", abs.display())),
     );
     let out = run_within(&inner, AGENT_TIMEOUT)?;
     // Read the PR list back from the file the agent just rewrote, rather than making the

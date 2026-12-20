@@ -5,15 +5,15 @@ description: >-
   this session did (Decisions, Files touched, Open questions, Next steps), update
   those sections, and append a Session history entry. If knowledge notes are enabled in
   config, distils a short atomic note to the matching vault.
-  Trigger ONLY on an explicit request to END the session: "/close-session",
+  Trigger ONLY on an explicit request to END the session: "/ao:close-session",
   "wrap up", "ferme la session". Never on an intent to merely persist notes —
-  "save session notes" belongs to /save-session, and closing a session the user
+  "save session notes" belongs to /ao:save-session, and closing a session the user
   did not ask to close takes it out of their Running list.
 allowed-tools: Bash Read Edit Write
 argument-hint: ""
 ---
 
-# /close-session — wrap up the active session
+# /ao:close-session — wrap up the active session
 
 Summarises the current session into its `notes.md` and stamps the Session history.
 Nothing is deleted; the session can be resumed later.
@@ -23,7 +23,7 @@ Nothing is deleted; the session can be resumed later.
 If plan mode is active (a `Plan mode is active` system reminder is present): stop and print:
 
 > ⚠️ Plan mode is active — this skill writes files and will be blocked.
-> Switch to auto mode, then re-run `/close-session`.
+> Switch to auto mode, then re-run `/ao:close-session`.
 
 ## Step 1 — Resolve the current session ID
 
@@ -78,12 +78,12 @@ if [ -z "$NOTES_PATH" ] && [ -n "$SESSION_ID" ]; then
     [ -z "$base" ] && continue
     hit=$(grep -rl "session=$SESSION_ID" "$base"/*/notes.md 2>/dev/null | head -1)
     [ -n "$hit" ] && { NOTES_PATH="$hit"; break; }
-  done < <(python3 ~/.claude/skills/lib/aoconfig.py bases 2>/dev/null)
+  done < <(python3 ${CLAUDE_PLUGIN_ROOT}/skills/lib/aoconfig.py bases 2>/dev/null)
 fi
 ```
 
 If `$NOTES_PATH` is empty: stop and tell the user there's no active session registered
-for this conversation — run `/start-session` (new) or `/restart-session <slug>` (resume) first.
+for this conversation — run `/ao:start-session` (new) or `/ao:restart-session <slug>` (resume) first.
 
 ## Step 3 — Read the notes + frontmatter
 
@@ -129,7 +129,7 @@ same ticket is exactly what used to land in the user's session. Pass every candi
 already listed through one call; it prints those to keep:
 
 ```bash
-python3 ~/.claude/skills/lib/pr_mine.py keep <url> <url> ...
+python3 ${CLAUDE_PLUGIN_ROOT}/skills/lib/pr_mine.py keep <url> <url> ...
 ```
 
 "The user" is every account `gh` is logged in with. A PR no account can read is dropped.
@@ -197,16 +197,16 @@ Only if a vault is configured for this category's scope:
 
 ```bash
 # The space the notes live under: a category name can exist in several spaces.
-ROOT=$(python3 ~/.claude/skills/lib/aoconfig.py rootof "$NOTES_PATH")
-VAULT=$(python3 ~/.claude/skills/lib/aoconfig.py vault "<CATEGORY>" ${ROOT:+"$ROOT"})
+ROOT=$(python3 ${CLAUDE_PLUGIN_ROOT}/skills/lib/aoconfig.py rootof "$NOTES_PATH")
+VAULT=$(python3 ${CLAUDE_PLUGIN_ROOT}/skills/lib/aoconfig.py vault "<CATEGORY>" ${ROOT:+"$ROOT"})
 ```
 
 `$VAULT` empty → skip silently.
 
-Otherwise **follow `/learn` (its Steps 3–5)** for each decision worth keeping, one note per
+Otherwise **follow `/ao:learn` (its Steps 3–5)** for each decision worth keeping, one note per
 decision, with `origin: close-session` and `session: <CATEGORY>/<slug>`. Do not write a
 per-session file: a dump of one session is a fifth copy of `notes.md`, it carries no id, no
-frontmatter and no index row, so the search cannot rank it and nothing links to it. `/learn`
+frontmatter and no index row, so the search cannot rank it and nothing links to it. `/ao:learn`
 is the single writer that knows the vault's schema — going through it is what keeps the
 notes one coherent, searchable set, and it extends an existing note instead of adding a
 near-duplicate.
@@ -221,19 +221,19 @@ The procedural twin of the knowledge distil above: that one promotes *facts*, th
 promotes *how we got there*. Gated, so it is off unless explicitly enabled:
 
 ```bash
-PROPOSE=$(python3 ~/.claude/skills/lib/aoconfig.py flag skillProposals)
+PROPOSE=$(python3 ${CLAUDE_PLUGIN_ROOT}/skills/lib/aoconfig.py flag skillProposals)
 ```
 
 **`$PROPOSE` empty** → skip **silently**. Do not mention it in the confirmation.
 
-**`$PROPOSE` = `on`** → follow the `/skill-propose` skill against this session (its Steps
+**`$PROPOSE` = `on`** → follow the `/ao:skill-propose` skill against this session (its Steps
 1–4). Do not restate its criteria here — that skill owns them. Two properties matter:
 
 - It is **silent unless one of its four criteria actually fired**, so an ordinary session
   produces nothing. No proposal is the normal outcome.
 - It **never changes a skill without the user having seen the exact wording**. This runs
   headless with no one to answer, so here it always stages under
-  `~/.claude/skills-pending/` for `/skills-review`.
+  `~/.claude/skills-pending/` for `/ao:skills-review`.
 
 Mention a staged proposal in the confirmation (one line, with which criterion fired);
 say nothing when there is none.
@@ -242,7 +242,7 @@ say nothing when there is none.
 
 Print a short confirmation: frontmatter refresh result (PR link / ticket updated, or already set), which sections were updated, the Session history line
 added, and (if applicable) the vault note written. Remind the user they can resume
-later with `/restart-session <slug>` or start fresh.
+later with `/ao:restart-session <slug>` or start fresh.
 
 End with one line: "This session is closed. AI Agents Orchestrator ends this terminal in a
 few seconds; the session moves to Closed." The app ends a session's process once its notes

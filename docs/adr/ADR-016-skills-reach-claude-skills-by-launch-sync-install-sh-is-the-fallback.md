@@ -1,6 +1,6 @@
 # ADR-016 — Skills reach `~/.claude/skills` at launch; `install.sh` is the contributor's fallback
 
-**Status:** Accepted — 2026-09-23
+**Status:** Superseded by [ADR-017](./ADR-017-skills-ship-as-a-plugin-loaded-only-by-app-sessions.md), 2026-12-20. Accepted 2026-09-23.
 
 ## Context
 

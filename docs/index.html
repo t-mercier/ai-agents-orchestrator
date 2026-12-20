@@ -426,7 +426,7 @@
       <div class="ps-row">
         <div class="ps-p"><h3 class="ps-h">Every session starts knowing nothing about your project.</h3><p>A lesson dies with the session that learned it. You re-derive from the code what a past session already settled.</p></div>
         <div class="ps-arrow" aria-hidden="true">→</div>
-        <div class="ps-s"><h3 class="ps-h">It writes down what it learns about your project.</h3><p><a href="#knowledge">A folder of knowledge notes per space</a>. <code>/learn</code> writes as it learns; <code>/route</code> reads it back before you open the code.</p></div>
+        <div class="ps-s"><h3 class="ps-h">It writes down what it learns about your project.</h3><p><a href="#knowledge">A folder of knowledge notes per space</a>. <code>/ao:learn</code> writes as it learns; <code>/ao:route</code> reads it back before you open the code.</p></div>
       </div>
       <div class="ps-row">
         <div class="ps-p"><h3 class="ps-h">You correct the same mistake every week.</h3><p>The agent picks up the fact, never the <em>procedure</em> — and only for the session it is in. Next week you type the correction again.</p></div>
@@ -451,8 +451,8 @@
       <p class="lead">Long sessions get <strong>compacted</strong> — older turns are squeezed or silently dropped, and the decision you made on day one goes with them. Every session here keeps a <code>notes.md</code> next to its code: the goal, the decisions, the next steps, and the session id. Pick the work back up weeks later, in a fresh conversation, with the thread intact.</p>
     </div>
     <div class="secgrid">
-      <div class="sec reveal"><h4>Written as you go</h4><p><code>/save-session</code> checkpoints the work mid-flight; <code>/close-session</code> wraps it up with a summary.</p></div>
-      <div class="sec reveal"><h4>Reloaded into a fresh chat</h4><p><code>/restart-session</code> briefs a brand-new conversation from the notes — plus every past session id, so the chain back is never broken.</p></div>
+      <div class="sec reveal"><h4>Written as you go</h4><p><code>/ao:save-session</code> checkpoints the work mid-flight; <code>/ao:close-session</code> wraps it up with a summary.</p></div>
+      <div class="sec reveal"><h4>Reloaded into a fresh chat</h4><p><code>/ao:restart-session</code> briefs a brand-new conversation from the notes — plus every past session id, so the chain back is never broken.</p></div>
       <div class="sec reveal"><h4>Or replayed verbatim</h4><p>Because the session id is recorded, <code>claude --resume &lt;id&gt;</code> still gives you the original transcript, turn for turn.</p></div>
       <div class="sec reveal"><h4>A file you own</h4><p>The source of truth is markdown on your disk — not a context window, and not someone's cloud.</p></div>
     </div>
@@ -464,21 +464,21 @@
       <p class="lead" style="margin-top:14px;">It is a plain folder of Markdown, so no tool is required to read it. Obsidian is a pleasant way to browse it — so are VS Code, Logseq, or <code>grep</code>.</p>
     </div>
     <div class="secgrid">
-      <div class="sec reveal"><h4>Written the moment it's learned</h4><p><code>/learn</code> writes one atomic note as soon as something durable comes up — a preference you stated, a gotcha and its workaround. Waiting for the session to close means depending on a gesture that often never comes.</p></div>
+      <div class="sec reveal"><h4>Written the moment it's learned</h4><p><code>/ao:learn</code> writes one atomic note as soon as something durable comes up — a preference you stated, a gotcha and its workaround. Waiting for the session to close means depending on a gesture that often never comes.</p></div>
       <div class="sec reveal"><h4>Extended, not duplicated</h4><p>A fifth note on one subject dilutes retrieval instead of adding knowledge. It searches first and <strong>extends or corrects</strong> the note that already owns the subject — then links it into the index, because an orphan note is one nobody finds.</p></div>
-      <div class="sec reveal"><h4>Distilled, not dumped</h4><p><code>/close-session</code> promotes only the high-signal decisions, and marks the source, so the same bullet is never promoted twice.</p></div>
-      <div class="sec reveal"><h4>Read back before you dig</h4><p><code>/route &lt;ticket&gt;</code> builds a Context Brief from those notes, your past sessions and your tracker — <em>before</em> you open the code. It resolves which folder to read from the session's space.</p></div>
+      <div class="sec reveal"><h4>Distilled, not dumped</h4><p><code>/ao:close-session</code> promotes only the high-signal decisions, and marks the source, so the same bullet is never promoted twice.</p></div>
+      <div class="sec reveal"><h4>Read back before you dig</h4><p><code>/ao:route &lt;ticket&gt;</code> builds a Context Brief from those notes, your past sessions and your tracker — <em>before</em> you open the code. It resolves which folder to read from the session's space.</p></div>
     </div>
 
     <div class="section-head reveal" id="proposals" style="margin-top:56px">
       <p class="eyebrow">And it writes its own skills</p>
       <h2>Your agent learns from its mistakes, and grows with you.</h2>
-      <p class="lead">Notes record <em>what is true</em>; a skill records <em>how to do something</em>. When a session actually teaches a procedure — a dead end whose workaround is worth keeping, an approach you corrected — <code>/skill-propose</code> drafts it. Nothing becomes active on its own: it shows you the exact wording it would change and waits for your yes — in the conversation while the reason is fresh, or staged for <code>/skills-review</code> when you were not there to answer.</p>
+      <p class="lead">Notes record <em>what is true</em>; a skill records <em>how to do something</em>. When a session actually teaches a procedure — a dead end whose workaround is worth keeping, an approach you corrected — <code>/ao:skill-propose</code> drafts it. Nothing becomes active on its own: it shows you the exact wording it would change and waits for your yes — in the conversation while the reason is fresh, or staged for <code>/ao:skills-review</code> when you were not there to answer.</p>
     </div>
     <div class="secgrid">
-      <div class="sec reveal"><h4>Staged, never live</h4><p><code>/skill-propose</code> writes to <code>~/.claude/skills-pending/</code> and never to <code>~/.claude/skills/</code> — a new skill, or (preferred) a targeted patch to one you already have.</p></div>
-      <div class="sec reveal"><h4>You are the only gate</h4><p>Nothing goes live unapproved — but the approval comes to you. Correct the same thing twice and it says so on the spot, shows the exact wording it would change, and applies it on a yes. What you were not there to answer waits in <code>/skills-review</code>, which diffs it and reports when the loop last produced anything, so a loop that silently died is visible.</p></div>
-      <div class="sec reveal"><h4>Curated, never deleted</h4><p><code>/skills-curate</code> is the periodic pass over the whole set: it names the umbrella a cluster serves and stages merges or archives. Archived, not removed — recoverable, and only ever skills the agent proposed.</p></div>
+      <div class="sec reveal"><h4>Staged, never live</h4><p><code>/ao:skill-propose</code> writes to <code>~/.claude/skills-pending/</code> and never to <code>~/.claude/skills/</code> — a new skill, or (preferred) a targeted patch to one you already have.</p></div>
+      <div class="sec reveal"><h4>You are the only gate</h4><p>Nothing goes live unapproved — but the approval comes to you. Correct the same thing twice and it says so on the spot, shows the exact wording it would change, and applies it on a yes. What you were not there to answer waits in <code>/ao:skills-review</code>, which diffs it and reports when the loop last produced anything, so a loop that silently died is visible.</p></div>
+      <div class="sec reveal"><h4>Curated, never deleted</h4><p><code>/ao:skills-curate</code> is the periodic pass over the whole set: it names the umbrella a cluster serves and stages merges or archives. Archived, not removed — recoverable, and only ever skills the agent proposed.</p></div>
       <div class="sec reveal"><h4>It only fires when it learned</h4><p>The proposal step hangs off the session close, and stays <strong>silent</strong> unless the session met one of its criteria. A skill set that inflates on every session is worse than none.</p></div>
     </div>
   </div>
@@ -646,12 +646,12 @@
       <div class="bar"><i></i><i></i><i></i></div>
 <pre><span class="m"># start a tracked session, from anywhere</span>
 <span class="c">$</span> claude
-<span class="k">&gt;</span> /start-session FEAT 1842 checkout-redesign
+<span class="k">&gt;</span> /ao:start-session FEAT 1842 checkout-redesign
 <span class="m">  ✓ session folder + notes.md created</span>
 <span class="m">  ✓ now live in the dashboard</span>
 
 <span class="m"># days later, with everything it knew</span>
-<span class="k">&gt;</span> /restart-session 1842-checkout-redesign
+<span class="k">&gt;</span> /ao:restart-session 1842-checkout-redesign
 <span class="m">  ✓ notes.md + session id reloaded</span></pre>
     </div>
 
@@ -662,41 +662,41 @@
       <div class="skill-group reveal">
         <h4>The session lifecycle</h4>
         <p class="sg-lead">The five you type yourself. Each one moves a session between the states the dashboard shows.</p>
-        <div class="skill"><code>/start-session</code><span>Create the session's folder + <code>notes.md</code>, register it, and — only when that folder is inside a git repo — fetch and rebase its branch onto <code>origin</code>.</span></div>
-        <div class="skill"><code>/save-session</code><span>Checkpoint mid-flight — the same summary as close, marked <code>(in progress)</code>, <strong>without</strong> closing. Handy right before a context compaction.</span></div>
-        <div class="skill"><code>/close-session</code><span>Wrap up — summarise into <code>notes.md</code> and append a history entry.</span></div>
-        <div class="skill"><code>/restart-session</code><span>Reload a session's context from its notes into a fresh session.</span></div>
-        <div class="skill"><code>/archive-session</code><span>Mark a session archived and drop it from the active list.</span></div>
+        <div class="skill"><code>/ao:start-session</code><span>Create the session's folder + <code>notes.md</code>, register it, and — only when that folder is inside a git repo — fetch and rebase its branch onto <code>origin</code>.</span></div>
+        <div class="skill"><code>/ao:save-session</code><span>Checkpoint mid-flight — the same summary as close, marked <code>(in progress)</code>, <strong>without</strong> closing. Handy right before a context compaction.</span></div>
+        <div class="skill"><code>/ao:close-session</code><span>Wrap up — summarise into <code>notes.md</code> and append a history entry.</span></div>
+        <div class="skill"><code>/ao:restart-session</code><span>Reload a session's context from its notes into a fresh session.</span></div>
+        <div class="skill"><code>/ao:archive-session</code><span>Mark a session archived and drop it from the active list.</span></div>
       </div>
 
       <div class="skill-group reveal">
         <h4>A second opinion</h4>
         <p class="sg-lead">Another model's view on the work, asked in plain words inside the session.</p>
-        <div class="skill"><code>/ask-other-models</code><span>A second opinion from GPT, Copilot or another Claude model — just ask <em>"what would GPT say?"</em>. They read the session and never write.</span></div>
+        <div class="skill"><code>/ao:ask-other-models</code><span>A second opinion from GPT, Copilot or another Claude model — just ask <em>"what would GPT say?"</em>. They read the session and never write.</span></div>
       </div>
 
       <div class="skill-group reveal">
         <h4>What the buttons run</h4>
         <p class="sg-lead">The same work, headless. You press a control in the app; it runs one of these and never opens a terminal.</p>
-        <div class="skill"><code>/wrap-session</code><span>The headless twin of <code>/close-session</code> — behind the <strong>Close</strong> button.</span></div>
-        <div class="skill"><code>/sync-refs</code><span>Realign a session's tickets and PRs with the tracker and GitHub — behind <strong>Sync</strong>.</span></div>
-        <div class="skill"><code>/import-session</code><span>Bind an existing Claude Code session to a <code>notes.md</code> and register it, under a chosen space and category. Run by first-run setup.</span></div>
-        <div class="skill"><code>/rename-category</code><span>Rename a category everywhere at once — folder, notes, and config.</span></div>
+        <div class="skill"><code>/ao:wrap-session</code><span>The headless twin of <code>/ao:close-session</code> — behind the <strong>Close</strong> button.</span></div>
+        <div class="skill"><code>/ao:sync-refs</code><span>Realign a session's tickets and PRs with the tracker and GitHub — behind <strong>Sync</strong>.</span></div>
+        <div class="skill"><code>/ao:import-session</code><span>Bind an existing Claude Code session to a <code>notes.md</code> and register it, under a chosen space and category. Run by first-run setup.</span></div>
+        <div class="skill"><code>/ao:rename-category</code><span>Rename a category everywhere at once — folder, notes, and config.</span></div>
       </div>
 
       <div class="skill-group reveal">
         <h4>Memory across sessions</h4>
         <p class="sg-lead">Two halves of one loop: one writes what was learned, the other reads it back before you dig.</p>
-        <div class="skill"><code>/learn</code><span>Write what you just learned straight into the space's knowledge notes — or extend the note that already covers it.</span></div>
-        <div class="skill"><code>/route</code><span>A Context Brief <em>before</em> you open the code: the knowledge notes, your past sessions and your tracker on one subject.</span></div>
+        <div class="skill"><code>/ao:learn</code><span>Write what you just learned straight into the space's knowledge notes — or extend the note that already covers it.</span></div>
+        <div class="skill"><code>/ao:route</code><span>A Context Brief <em>before</em> you open the code: the knowledge notes, your past sessions and your tracker on one subject.</span></div>
       </div>
 
       <div class="skill-group reveal">
         <h4>Skills that write skills</h4>
         <p class="sg-lead">The learning loop, with you as the only gate — asked in the conversation when you are there, staged for later when you are not.</p>
-        <div class="skill"><code>/skill-propose</code><span>Turn what the session taught into a new skill or a patch to one you have. It asks in the conversation and applies on your yes; every change is logged and revertible.</span></div>
-        <div class="skill"><code>/skills-review</code><span>The approval gate for what was staged — diff, then promote or reject. Where a proposal lands when nobody was there to answer it.</span></div>
-        <div class="skill"><code>/skills-curate</code><span>Periodic pass over the collection: merge clusters, archive what went stale. Never deletes.</span></div>
+        <div class="skill"><code>/ao:skill-propose</code><span>Turn what the session taught into a new skill or a patch to one you have. It asks in the conversation and applies on your yes; every change is logged and revertible.</span></div>
+        <div class="skill"><code>/ao:skills-review</code><span>The approval gate for what was staged — diff, then promote or reject. Where a proposal lands when nobody was there to answer it.</span></div>
+        <div class="skill"><code>/ao:skills-curate</code><span>Periodic pass over the collection: merge clusters, archive what went stale. Never deletes.</span></div>
       </div>
     </div>
 

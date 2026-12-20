@@ -64,17 +64,18 @@ impl AgentId {
         }
     }
 
-    /// How a skill is invoked in a prompt: Codex names skills with `$`, the others with `/`.
+    /// How a skill is invoked in a prompt: Codex names skills with `$`, Copilot with `/`, and
+    /// Claude Code with `/ao:`, the namespace of the plugin the app's skills ship in.
     /// Used once the app skills run in Codex and Copilot (the next plan); kept with its test.
     #[allow(dead_code)]
     pub(crate) fn skill_invocation(self, name: &str, args: &str) -> String {
-        let sigil = if self == Self::Codex { '$' } else { '/' };
+        let head = match self {
+            Self::Codex => format!("${name}"),
+            Self::Claude => crate::plugin::command(name),
+            Self::Copilot => format!("/{name}"),
+        };
         let args = args.trim();
-        if args.is_empty() {
-            format!("{sigil}{name}")
-        } else {
-            format!("{sigil}{name} {args}")
-        }
+        if args.is_empty() { head } else { format!("{head} {args}") }
     }
 
     fn model_flag(self, model: &str) -> String {
@@ -166,6 +167,7 @@ pub(crate) fn command(agent: AgentId, l: &Launch) -> String {
                 s.push_str(&format!(" --resume {}", shell_quote(id)));
             }
             s.push_str(&agent.model_flag(l.model));
+            s.push_str(&crate::plugin::arg());
             s.push_str(if headless { " --permission-mode acceptEdits" } else { " --permission-mode auto" });
             s.push_str(l.claude_settings);
             if let Some(p) = prompt {
@@ -238,7 +240,7 @@ mod tests {
     #[test]
     fn codex_names_skills_with_a_dollar() {
         assert_eq!(AgentId::Codex.skill_invocation("close-session", ""), "$close-session");
-        assert_eq!(AgentId::Claude.skill_invocation("start-session", "FEAT x"), "/start-session FEAT x");
+        assert_eq!(AgentId::Claude.skill_invocation("start-session", "FEAT x"), "/ao:start-session FEAT x");
         assert_eq!(AgentId::Copilot.skill_invocation("wrap-session", " /n.md id "), "/wrap-session /n.md id");
     }
 
@@ -252,14 +254,14 @@ mod tests {
             "claude --resume 'c4c77b93-6510' --model 'opus[1m]' --permission-mode auto --settings '/cfg/launch-settings.json'"
         );
         assert_eq!(
-            command(AgentId::Claude, &launch(None, Some("/start-session FEAT x"), "", Mode::Interactive)),
-            "claude --permission-mode auto --settings '/cfg/launch-settings.json' '/start-session FEAT x'"
+            command(AgentId::Claude, &launch(None, Some("/ao:start-session FEAT x"), "", Mode::Interactive)),
+            "claude --permission-mode auto --settings '/cfg/launch-settings.json' '/ao:start-session FEAT x'"
         );
-        let mut h = launch(Some("c4c77b93"), Some("/wrap-session /n.md c4c77b93"), "", Mode::Headless);
+        let mut h = launch(Some("c4c77b93"), Some("/ao:wrap-session /n.md c4c77b93"), "", Mode::Headless);
         h.claude_settings = "";
         assert_eq!(
             command(AgentId::Claude, &h),
-            "AO_HEADLESS=1 claude --resume 'c4c77b93' --permission-mode acceptEdits -p '/wrap-session /n.md c4c77b93'"
+            "AO_HEADLESS=1 claude --resume 'c4c77b93' --permission-mode acceptEdits -p '/ao:wrap-session /n.md c4c77b93'"
         );
     }
 

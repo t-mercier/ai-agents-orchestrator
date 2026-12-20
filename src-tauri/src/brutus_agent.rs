@@ -80,11 +80,13 @@ mod tests {
 
     // A file in ~/.claude/agents/ is not only `claude --agent brutus`: every Claude Code
     // session lists it as a subagent it may delegate to, with that session's full
-    // permissions and no sandbox. So the launch sync must never put it there.
+    // permissions and no sandbox. A plugin's agents/ folder is the same: every session the
+    // app opens would load it. So neither the plugin nor the migration may carry him.
     #[test]
     fn the_agent_is_never_installed_where_every_session_would_pick_it_up() {
-        let sync = include_str!("skills.rs");
-        assert!(!sync.contains("install_agent_file"), "the launch sync installs brutus.md into ~/.claude/agents");
+        for (file, src) in [("plugin.rs", include_str!("plugin.rs")), ("legacy_install.rs", include_str!("legacy_install.rs"))] {
+            assert!(!src.contains("brutus") && !src.contains("agents/"), "{file} installs an agent file");
+        }
     }
 
     #[test]

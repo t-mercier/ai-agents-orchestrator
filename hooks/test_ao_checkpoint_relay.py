@@ -29,7 +29,7 @@ class TestRelay(unittest.TestCase):
         return json.loads(out.getvalue()) if out.getvalue().strip() else None
 
     def test_stored_advice_is_injected_once_and_cleared(self):
-        json.dump({"tiers": [75], "pending": "Context is at 76%: run /save-session."}, open(self.state, "w"))
+        json.dump({"tiers": [75], "pending": "Context is at 76%: run /ao:save-session."}, open(self.state, "w"))
         out = self.run_hook()
         ctx = out["hookSpecificOutput"]["additionalContext"]
         self.assertEqual(out["hookSpecificOutput"]["hookEventName"], "UserPromptSubmit")

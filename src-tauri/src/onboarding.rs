@@ -1,5 +1,5 @@
 //! First-run setup's backend: the commands the wizard calls, and the one write path it
-//! drives — a headless `/import-session` per ticked session, with the rollback that keeps
+//! drives — a headless `/ao:import-session` per ticked session, with the rollback that keeps
 //! a half-done import from blocking every retry.
 //!
 //! Pulled out of lib.rs on 2026-09-09 by the boundary audit's "lib.rs is not a home for
@@ -19,9 +19,9 @@ fn import_invocation(session_id: &str, category: &str, safe_name: &str, want_roo
     let dir = reader::resolve_session_cwd(session_id)
         .unwrap_or_else(|| config::home().to_string_lossy().into_owned());
     let mut prompt = if safe_name.is_empty() {
-        format!("/import-session {category}")
+        format!("/ao:import-session {category}")
     } else {
-        format!("/import-session {category} {safe_name}")
+        format!("/ao:import-session {category} {safe_name}")
     };
     if !want_root.is_empty() {
         prompt.push_str(&crate::root_flag(want_root));
@@ -54,7 +54,7 @@ pub fn finish_onboarding() -> Result<(), String> {
     config::mark_onboarded()
 }
 
-/// The `notes.md` the /import-session skill WILL create, predicted the way embedded
+/// The `notes.md` the /ao:import-session skill WILL create, predicted the way embedded
 /// `start_session` predicts its own: `<base>/<CATEGORY>/<folder>/notes.md`. `base` is the
 /// chosen space when one is given (a category can sit under several), otherwise the
 /// category's own root. `folder` mirrors the skill's fallback for a name that slugifies to
@@ -118,7 +118,7 @@ fn resolve_category(cfg: &serde_json::Value, category: &str) -> Result<String, S
 /// `wrap_session` runs its own: `claude --resume … -p`, through a login shell, with a
 /// ceiling so a hung run cannot stall the sequence.
 ///
-/// Success is read from the registry, not from the exit code. `/import-session` reporting
+/// Success is read from the registry, not from the exit code. `/ao:import-session` reporting
 /// done having skipped the registration would otherwise count as an import, and the
 /// session would be missing from the list with nothing to explain why.
 #[tauri::command(async)]
@@ -147,10 +147,11 @@ pub fn import_session_headless(
     let preexisting = expected.as_ref().is_some_and(|p| p.exists());
 
     let inner = format!(
-        "cd {} && AO_HEADLESS=1 claude --resume {}{} --permission-mode acceptEdits -p {}",
+        "cd {} && AO_HEADLESS=1 claude --resume {}{}{} --permission-mode acceptEdits -p {}",
         pty::shell_quote(&dir),
         pty::shell_quote(&session_id),
         pty::model_flag(),
+        crate::plugin::arg(),
         pty::shell_quote(&prompt),
     );
     let shell = crate::shell::user_shell();

@@ -933,7 +933,7 @@ function syncPrField() {
 
 // Sync all — the per-card Sync for every open session that has a ticket or a PR. The
 // decisions live in lib/sync-all-model.js; this is the I/O in the order that model fixes:
-// one gh batch over every known PR (fresh states within seconds), then `/sync-refs` one
+// one gh batch over every known PR (fresh states within seconds), then `/ao:sync-refs` one
 // session at a time (a headless claude each — sequential, so one runs at a time on the
 // machine and on the rate limit), then one more gh batch for what the agents discovered.
 // One-line notice in the shared banner strip. Used by the pinned-skill buttons, which have
@@ -1416,113 +1416,29 @@ window.refreshBrutusSessions = (maxAgeMs = 0) => {
   return brutusRead
 }
 
-// First-launch nudge: if the bundled session skills aren't in ~/.claude/skills yet,
-// offer a one-click install (non-force — a fresh install, never clobbering edits).
-// Dismissible (persisted), and silent once the skills are present.
-async function maybeShowSkillsBanner() {
+// The app's skills and hooks are a Claude Code plugin the backend writes at each launch.
+// The first launch after an upgrade also removes what older versions installed in
+// ~/.claude: a passive, dismissible notice names what moved. Nothing shows otherwise.
+async function preparePluginOnLaunch() {
   const el = document.getElementById('skills-banner')
-  if (!el || !window.api || !window.api.skillsStatus) return
-  let status
-  try { status = await window.api.skillsStatus() } catch { return }
-  if (!status) return
-  // "Not installed" is a machine with none of the skills. One that has them but misses a
-  // skill a newer release added gets it from the launch sync below, like any update.
-  const none = !status.installed && !((status.present || []).length)
-  if (none) {
-    if (localStorage.getItem('csm.skillsBannerDismissed') === '1') return
-    // First run owns this: the wizard's last step installs the skills and explains what
-    // they are. Two prompts for the same thing on a fresh install is one too many — and
-    // this one carries a permanent "dismiss", so the wizard could lose the argument.
-    if (window.onboardingPending) return
-    // The wizard may not have said yet that it opens: it asks the backend first, and that
-    // answer can come after this one. Ask the same question rather than race it; the
-    // wizard's close calls refreshSkillsBanner, which offers the install if still needed.
-    if (window.api.needsOnboarding && await window.api.needsOnboarding()) return
-    showInstallNudge(el)
+  if (!el || !window.api || !window.api.preparePlugin) return
+  const res = await window.api.preparePlugin()
+  if (res.ok && res.plugin_dir) window.AO_PLUGIN_DIR = res.plugin_dir
+  const note = res.ok
+    ? window.CSMPluginNotice.text(res)
+    : `The app could not write its commands, so sessions start without them: ${String(res.error).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]))}`
+  if (note) {
+    el.innerHTML =
+      `<span class="sb-text">${note}</span>` +
+      '<button type="button" class="sb-dismiss" aria-label="Dismiss">×</button>'
+    el.hidden = false
+    el.querySelector('.sb-dismiss').addEventListener('click', () => {
+      el.hidden = true; el.innerHTML = ''
+      maybeOfferAppUpdate(el)
+    })
     return
   }
-  await syncSkillsOnLaunch(el)
   await maybeOfferAppUpdate(el)
-  maybeOfferCheckoutUpdate(el)
-}
-
-// Called when the wizard closes: hide an install offer the wizard made stale, or make it
-// if the wizard was left without installing.
-window.refreshSkillsBanner = async () => {
-  const el = document.getElementById('skills-banner')
-  if (!el || !window.api || !window.api.skillsStatus) return
-  let status
-  try { status = await window.api.skillsStatus() } catch { return }
-  if (!status) return
-  const none = !status.installed && !((status.present || []).length)
-  if (!none) {
-    if (el.dataset.kind === 'install') { el.hidden = true; el.innerHTML = ''; delete el.dataset.kind }
-    return
-  }
-  if (localStorage.getItem('csm.skillsBannerDismissed') === '1' || el.dataset.kind === 'install') return
-  showInstallNudge(el)
-}
-
-function showInstallNudge(el) {
-  el.dataset.kind = 'install'
-  el.innerHTML =
-    '<span class="sb-text">The session skills (<code>/start-session</code>…) aren\'t installed yet. ' +
-    'Install them into <code>~/.claude/skills</code> to drive ＋New, Resume and Restart.</span>' +
-    '<button type="button" class="sb-install">Install skills</button>' +
-    '<button type="button" class="sb-dismiss" aria-label="Dismiss">×</button>'
-  el.hidden = false
-  const install = el.querySelector('.sb-install')
-  install.addEventListener('click', async () => {
-    install.disabled = true; install.textContent = 'Installing…'
-    const res = await window.api.installSkills(false)
-    if (res && res.ok) {
-      el.hidden = true; el.innerHTML = ''; delete el.dataset.kind
-      if (window.confirmAction) {
-        const n = (res.installed || []).filter(s => s !== 'lib').length
-        const extra = res.config_seeded ? ' A default config was created — set your spaces in Settings (⚙).' : ''
-        window.confirmAction({ title: 'Session skills installed', body: `${n} skills are now in ~/.claude/skills.${extra} Open a fresh Claude Code session to use them.`, confirmLabel: 'OK' })
-      }
-    } else {
-      install.disabled = false; install.textContent = 'Install skills'
-      if (window.confirmAction) window.confirmAction({ title: 'Install failed', body: (res && res.error) || 'unknown error', confirmLabel: 'OK' })
-    }
-  })
-  el.querySelector('.sb-dismiss').addEventListener('click', () => {
-    localStorage.setItem('csm.skillsBannerDismissed', '1')
-    el.hidden = true; el.innerHTML = ''; delete el.dataset.kind
-  })
-}
-
-// Skills are installed → keep them at this build's versions, silently, the way an app
-// maintains its own resources — nobody is asked whether File > Save may update. Safe by
-// construction on both sides (src-tauri/src/skills.rs sync_into): the direction guard
-// stands the sync down when the on-disk tree is already at or past this bundle's date
-// (the developer case — install.sh ran after this app was built), and a skill edited
-// outside the installers is restored and named — these skills are the app's, by
-// decision; the files are read-only and the ao_skill_guard hook refuses an agent's edit,
-// so a restore means someone forced it. No permission dialog — but visibility instead of
-// silence: a passive, dismissible notice says what changed. Nothing shows when nothing
-// changed, which is every launch but the first after an app update.
-async function syncSkillsOnLaunch(el) {
-  if (!window.api.syncSkills) return
-  let res
-  try { res = await window.api.syncSkills(false) } catch { return }
-  if (!res || !res.ok || res.skipped_ahead) return
-  const updated = res.updated || []
-  const installed = (res.installed || []).filter(s => s !== 'lib')
-  const restored = res.restored || []
-  if (!updated.length && !installed.length) return
-  // One line. "Updated to this app version" read as an instruction — people looked for
-  // what to run. It is a receipt: the skills that changed in this version, done.
-  const note = window.CSMSkillsUpdate.launchNoticeText({ installed, updated, restored })
-  if (!note) return
-  el.innerHTML =
-    `<span class="sb-text">${note}</span>` +
-    '<button type="button" class="sb-dismiss" aria-label="Dismiss">×</button>'
-  el.hidden = false
-  el.querySelector('.sb-dismiss').addEventListener('click', () => {
-    el.hidden = true; el.innerHTML = ''
-  })
 }
 
 // A newer release is published → offer it in place. The app checks at launch and at most
@@ -1586,64 +1502,6 @@ async function maybeOfferAppUpdate(el) {
   })
 }
 window.addEventListener('focus', () => maybeOfferAppUpdate(document.getElementById('skills-banner')))
-
-// After `git pull` in a clone, the repo's skills/ and hooks/ move and ~/.claude/skills does
-// not — and nothing said so; the README could only ask people to remember `install.sh`.
-// A build from a clone records that clone (build.rs bakes it in; an install.sh run
-// overrides it), so the app can ask git whether the checkout is now ahead of what is
-// installed and offer the one command that closes the gap. Checked at launch and whenever the window regains focus — a pull happens in a
-// terminal, and coming back to the app is the moment to say it — never on the 5 s poll: a
-// `git log` every five seconds for an event that happens once a week is the wrong trade.
-// Dismiss is per checkout date, so the notice comes back for the NEXT pull, not this one.
-let checkoutCheckedAt = 0
-async function maybeOfferCheckoutUpdate(el) {
-  if (!el || !window.api || !window.api.checkoutUpdate) return
-  if (window.onboardingPending) return
-  if (!el.hidden) return                       // another notice has the slot; next focus retries
-  const now = Date.now()
-  if (now - checkoutCheckedAt < 10000) return  // focus can flap; one git call per 10 s is plenty
-  checkoutCheckedAt = now
-  const upd = await window.api.checkoutUpdate()
-  if (!upd || !upd.repo) return
-  if (!el.hidden) return                       // something rendered while we awaited
-  const stamp = String(upd.checkout_epoch || '')
-  if (localStorage.getItem('csm.checkoutUpdateDismissed') === stamp) return
-  const esc = (t) => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
-  el.innerHTML =
-    `<span class="sb-text">Your checkout at <code>${esc(upd.repo)}</code> has newer skills or hooks than ` +
-    '<code>~/.claude/skills</code> — a <code>git pull</code> updates the repo, not the copies Claude Code loads.</span>' +
-    '<button type="button" class="sb-install">Update</button>' +
-    '<button type="button" class="sb-dismiss" aria-label="Dismiss">×</button>'
-  el.hidden = false
-  const update = el.querySelector('.sb-install')
-  update.addEventListener('click', async () => {
-    update.disabled = true; update.textContent = 'Updating…'
-    const res = await window.api.updateFromCheckout()
-    if (res && res.ok) {
-      // install.sh --all: this app's skills to the checkout's versions, a changed copy
-      // archived first, hooks copied. Same rules as the launch sync, just from the clone.
-      // The script lists what it restored as indented "/name" lines under one header.
-      const restored = (res.report || '').split('\n')
-        .filter(l => /^\s+\/[a-z0-9-]+\s*$/.test(l)).map(l => l.trim())
-      el.innerHTML =
-        `<span class="sb-text">Skills and hooks updated from <code>${esc(upd.repo)}</code> — nothing to do.` +
-        (restored.length
-          ? ` <code>${restored.map(esc).join('</code>, <code>')}</code> had been edited and ${restored.length === 1 ? 'was' : 'were'} restored — these skills are the app's.`
-          : '') +
-        '</span>' +
-        '<button type="button" class="sb-dismiss" aria-label="Dismiss">×</button>'
-      el.querySelector('.sb-dismiss').addEventListener('click', () => { el.hidden = true; el.innerHTML = '' })
-    } else {
-      update.disabled = false; update.textContent = 'Update'
-      if (window.confirmAction) window.confirmAction({ title: 'Update failed', body: (res && res.error) || 'unknown error', confirmLabel: 'OK' })
-    }
-  })
-  el.querySelector('.sb-dismiss').addEventListener('click', () => {
-    localStorage.setItem('csm.checkoutUpdateDismissed', stamp)
-    el.hidden = true; el.innerHTML = ''
-  })
-}
-window.addEventListener('focus', () => maybeOfferCheckoutUpdate(document.getElementById('skills-banner')))
 
 // Render the global usage status bar from ~/.claude/statusline-cache.json.
 // Updates the model name + progress bars (5h, 7d, ctx). Hides the bar if cache is absent.
@@ -1831,7 +1689,7 @@ async function boot() {
   populateNewSessionCategories()              // fill the +New dropdown (from config)
   fetchAndRender(true)                        // initial → sort
   seedTabCounts()                             // fill ALL tab badges at launch (not just on visit)
-  maybeShowSkillsBanner()                     // first-launch install nudge, then silent per-launch sync
+  preparePluginOnLaunch()                     // write the plugin, say what left ~/.claude
   refreshUsage()                              // initial usage bar render
   // First-run setup, offered only to an install with nothing in it (the marker file plus
   // an empty registry — see config::onboarding_needed). Last in boot so it opens over a

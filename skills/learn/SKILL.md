@@ -6,7 +6,7 @@ description: >-
   correction the user just stated, a fact about their environment or conventions, a gotcha
   whose workaround cost real time. Priority: preferences & corrections > environment facts >
   everything else. The test is "does this stop them repeating themselves?". Reusable
-  *procedures* belong in a skill (/skill-propose), not here. Trigger on "/learn", "remember
+  *procedures* belong in a skill (/ao:skill-propose), not here. Trigger on "/ao:learn", "remember
   that", "note ça", "mets ça dans le vault" — and just as much on the user's own words
   landing a preference or correction with no slash command at all: "always"/"toujours",
   "never"/"jamais", "I prefer"/"je préfère", "don't ... anymore"/"ne ... plus", "from now
@@ -16,14 +16,14 @@ allowed-tools: Bash Read Write Edit
 argument-hint: "[what to record]"
 ---
 
-# /learn — write it down now, not at the end
+# /ao:learn — write it down now, not at the end
 
-The knowledge notes only hold what somebody wrote into them. Waiting for `/close-session`
+The knowledge notes only hold what somebody wrote into them. Waiting for `/ao:close-session`
 means the write depends on a gesture that often never comes — and a session that is never
 closed teaches nothing to the next one. **This skill writes immediately.**
 
-It is the *declarative* half of the pair: `/learn` records **what is true**, and
-`/skill-propose` records **how to do something**. A repeatable procedure is a skill, not a
+It is the *declarative* half of the pair: `/ao:learn` records **what is true**, and
+`/ao:skill-propose` records **how to do something**. A repeatable procedure is a skill, not a
 note.
 
 ## Step 1 — Is it worth a note?
@@ -43,7 +43,7 @@ Write only what a *future, different* session would be glad to find. In priority
 - Task progress, completed-work logs, "what we did today" — that is `notes.md`'s job.
 - Temporary state: a red build, an open branch, a TODO.
 - Raw dumps. A note is a claim, not a transcript.
-- **A reusable procedure** → `/skill-propose` instead.
+- **A reusable procedure** → `/ao:skill-propose` instead.
 
 The one-line test: *does writing this stop the user having to say it again?* If not, skip,
 and say so in one line rather than manufacturing a note.
@@ -53,7 +53,7 @@ and say so in one line rather than manufacturing a note.
 Never hardcode a path or a space name.
 
 ```bash
-LIB="$HOME/.claude/skills/lib/aoconfig.py"
+LIB="${CLAUDE_PLUGIN_ROOT}/skills/lib/aoconfig.py"
 CATEGORY=$(python3 - <<'PY'
 import glob, json, os, subprocess
 def ancestors(pid):
@@ -100,7 +100,7 @@ This is what keeps the notes searchable. A fifth note on the same subject does n
 knowledge, it dilutes retrieval.
 
 ```bash
-python3 "$HOME/.claude/skills/lib/route_search.py" notes "<the key nouns>" "$VAULT"
+python3 "${CLAUDE_PLUGIN_ROOT}/skills/lib/route_search.py" notes "<the key nouns>" "$VAULT"
 ```
 
 - **A note already owns this subject** → `Read` it and **extend** it: add the new fact, or
@@ -115,7 +115,7 @@ its root is the user's own contract — read it and follow it, including its fro
 and its folder names. A note that ignores the schema it lives in is a note the next search
 ranks wrong. Only fall back to the shape below when there is nothing to follow.
 
-Same shape the other skills read and write, so `/route` finds it and the vault stays one
+Same shape the other skills read and write, so `/ao:route` finds it and the vault stays one
 coherent set:
 
 ```yaml

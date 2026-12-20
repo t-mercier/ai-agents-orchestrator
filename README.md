@@ -44,7 +44,7 @@ Nothing moves on its own — you close, you archive.
 | **Close session ✕** | Wraps it up with a summary → Closed. From a stale session, the **Close** button does the same headlessly, no terminal needed. |
 
 Two things that save pain: a session's **`notes.md` is its memory** (it survives compaction —
-`/save-session` checkpoints it, `/close-session` wraps it up), and **one session = one process**
+`/ao:save-session` checkpoints it, `/ao:close-session` wraps it up), and **one session = one process**
 (resuming one that's already running forks the conversation, so take *Reveal window* when the
 app warns you).
 
@@ -59,19 +59,19 @@ Full tour: **[the guide](docs/GUIDE.md)**.
 Four things you shouldn't have to do twice — each one something you already worked out, gone by the time you need it again:
 
 - **Day one is gone by day two.** A long session gets compacted, and the next conversation starts from nothing. → A `notes.md` per session keeps the goal, the decisions, the next steps and the session id, so a fresh conversation picks the thread back up.
-- **Every session starts knowing nothing about your project.** → A folder of knowledge notes per space: `/learn` writes into it as the agent learns, `/route` reads it back before you open the code.
+- **Every session starts knowing nothing about your project.** → A folder of knowledge notes per space: `/ao:learn` writes into it as the agent learns, `/ao:route` reads it back before you open the code.
 - **You correct the same mistake forever.** → When a session teaches it a procedure, it proposes a skill and shows you the exact wording. Nothing runs until you say yes.
 - **You are the bottleneck, not the agents.** Which session needs an answer? Which finished an hour ago? → All of them in one window, as a list or a kanban, one click back in.
 
 ## Features
 
-- **Knowledge that outlives a session** — closing a session distils its high-signal decisions into a folder of **knowledge notes** (per space), so what cost you an afternoon is still there months later — and `/route <ticket>` reads it back, with your past sessions and your tracker, *before* you open the code. A folder you choose; **Obsidian is one way to browse it, not a requirement**.
+- **Knowledge that outlives a session** — closing a session distils its high-signal decisions into a folder of **knowledge notes** (per space), so what cost you an afternoon is still there months later — and `/ao:route <ticket>` reads it back, with your past sessions and your tracker, *before* you open the code. A folder you choose; **Obsidian is one way to browse it, not a requirement**.
 - **Dock icon status**: the Dock icon shows a red dot with the number of sessions waiting for your answer, or an orange dot with the number that are busy, and the plain icon when neither. Turn it off in **Settings → General**.
 - **Live dashboard** — polled every 5s. Every session's status at a glance: **busy** · **idle** · **waiting** (pulsing) · **stale** (terminal gone, work not wrapped up) · **background shell**.
 - **Two views** — a grouped **List** and a **Board** (kanban). In the List, drag cards to order them or onto each other to group them, on Running, Closed and Archived alike, or **sort** each category by last update or ticket number.
 - **Kanban board** — drag to reorder (insertion line), **drop a card onto another to group** them (named, collapsible), **attach notes** to a card or group, flag **urgent**, and add sessions from the board itself. Generative **column colours** (pick one seed → a harmonious set across however many columns you have), with each column tinting its own accent.
 - **In-context detail** — click any card to open a **slide-over** with the session's goal, last activity, branch, ticket and PR links, and one-click **Resume / Restart / terminal** — without leaving the view.
-- **Tickets & PRs on the card** — the ticket id and a GitHub icon sit on every card, clickable straight through to your tracker. A session can carry **several** of each (a task split across two PRs, a sub-task the session filed): the icon then shows a count and opens a picker. Editable from the app, and `/save-session` · `/close-session` keep the lists filled as the work grows.
+- **Tickets & PRs on the card** — the ticket id and a GitHub icon sit on every card, clickable straight through to your tracker. A session can carry **several** of each (a task split across two PRs, a sub-task the session filed): the icon then shows a count and opens a picker. Editable from the app, and `/ao:save-session` · `/ao:close-session` keep the lists filled as the work grows.
 - **Start & resume your way** — open a **new** session or pick an existing one back up in the **built-in terminal** (in the app, xterm.js + portable-pty) *or* in **your own terminal** (iTerm / Terminal) — your choice, one toggle. Detach the built-in one into its own always-on-top window if you like.
 - **Keyboard-first** — arrows / `j` `k` to navigate (`h` `l` too, across board columns), `Enter` to launch or open the focused card, `/` to search, `1`–`3` for tabs, `←/→` to switch tabs in the list, `v` to toggle list ⇄ board, `b` for board. The six named actions — search, the three tabs, the view toggle and board — are **remappable** in Settings → Shortcuts; the navigation keys are fixed.
 - **Looks & density** — curated colour "looks" (accent + a subtle surface ambiance), a custom accent, and Detailed / Compact / Minimal card density. Dark & light themes.
@@ -79,7 +79,7 @@ Four things you shouldn't have to do twice — each one something you already wo
 - **Spaces** — group categories under multiple named spaces (e.g. *Work*, *Perso*, a client). The **List** organises into collapsible **space sections** → category groups; the **Board** gets its own space filter next to its search. Pinned and ⚡ waiting cards float above every space section — they're your shortlist, so they stay at the top of the column. A single space configured ⇒ no space chrome at all.
 - **Backup** — export / import all your settings to a file (handy before a reinstall).
 - **Updates from inside the app** — when a new version is out, a notice offers to install it and restart.
-- **Codex and Copilot too** *(preview)* — start a **Codex** or **GitHub Copilot** session from **＋New**, next to your Claude Code ones. It runs in the built-in terminal, keeps its memory in the same `notes.md`, and its card shows when it is busy, idle or waiting on you. The session skills (`/save-session`, `/learn`, `/route`…) run in Claude Code only for now, and Copilot needs version 1.0 or later.
+- **Codex and Copilot too** *(preview)* — start a **Codex** or **GitHub Copilot** session from **＋New**, next to your Claude Code ones. It runs in the built-in terminal, keeps its memory in the same `notes.md`, and its card shows when it is busy, idle or waiting on you. The session skills (`/ao:save-session`, `/ao:learn`, `/ao:route`…) run in Claude Code only for now, and Copilot needs version 1.0 or later.
 - **A second opinion from other models** — on a running session, **Invite models…** lets GPT (through Codex), Copilot or another Claude model read the session — its conversation, notes and code — and advise its agent, who consults them when a review or another view helps, or when you ask. They never write. Each answer shows in the session's terminal and in its **Other models** thread.
 
 ### Brutus, the one you ask
@@ -156,8 +156,8 @@ universal `.dmg` (Intel & Apple Silicon) · `.deb` · `.AppImage` · `.rpm`. Not
 Chromium: it runs on the system WebView, so the `.dmg` is 7 MB and the `.deb`/`.rpm` about 3 MB. The `.AppImage` is the exception at ~77 MB — the format bundles its own runtime.
 
 You also need **[Claude Code](https://claude.com/claude-code)** — the app is a view onto the sessions it
-writes to `~/.claude`, so it has nothing to show without it. On first launch the app installs its own
-session skills into `~/.claude/skills/` and keeps them current from then on; see
+writes to `~/.claude`, so it has nothing to show without it. The app's own commands come with it and
+load only in the sessions it starts, so nothing is installed in `~/.claude`; see
 [Session skills](#session-skills).
 
 **macOS, in one command** — fetches the latest `.dmg` and installs it:
@@ -215,61 +215,49 @@ cargo tauri build      # macOS: .app/.dmg · Linux: .deb/.AppImage — in src-ta
 and Archive are launchers: each one opens Claude Code on one of the skills below, and the
 skill is what creates the folder, writes the `notes.md`, registers the session or files it
 away. That is deliberate (see [ADR-012](docs/adr)) — the app stays a *view* of what Claude
-Code writes, instead of becoming a second writer that drifts from it. The app installs them
-itself at every launch — without them, the buttons would open a session that does nothing.
+Code writes, instead of becoming a second writer that drifts from it. They ship inside the
+app and load only in the sessions it starts, as `/ao:<name>`.
 
-### Where they live, and what an install touches
+### Where they live
 
-They are ordinary Claude Code skills in your ordinary skills folder:
+Nothing goes into `~/.claude`. The app keeps its skills and hooks in a folder of its own and
+hands that folder to every session it starts, as a Claude Code plugin:
 
 ```
-~/.claude/skills/
-├── start-session/SKILL.md        ← the 14 below: this app's, and the only names it touches
-├── close-session/SKILL.md
-├── …
-├── lib/aoconfig.py               ← shared helper: reads your config so skills and app agree
-├── .ao-base/<name>/              ← pristine copy of each, to tell "you edited it" from "it's old"
-└── your-own-skill/SKILL.md       ← never read, never written, never listed
-
-~/.claude/hooks/
-├── ao_skill_guard.py             ← copied with the skills; sessions from the app run them all
-├── ao_autosave.py  ao_checkpoint_relay.py  ao_precompact.py  ao_session_start.py
-├── pr_attach.py
-└── learn_nudge.py
+~/.config/ai-agents-orchestrator/plugin/
+├── skills/start-session/SKILL.md   ← /ao:start-session, and the 14 others below
+├── skills/lib/                     ← shared helpers: read your config so skills and app agree
+└── hooks/                          ← the seven hooks below
 ```
 
-**The 14 are the app's, and your own skills are not involved.** The app's skills write the
-`notes.md` the dashboard reads, so they are not customisable: the files are installed
-read-only, the `ao_skill_guard` hook refuses an agent's edit to one, and a copy that was
-forced anyway is restored at the next sync and named on screen. For different behaviour,
-copy a skill under another name and change that one. Both installers — the launch sync and
-the contributor script — iterate over the 14 names this app ships; anything else in that folder
-is invisible to them: not scanned, not compared, not touched. The single case that *is*
-replaced is a skill of your own that happens to share one of those 14 names — pick another.
+**Your own skills are not involved.** A session started from a plain terminal does not see
+the app's commands, and a skill of yours never shares a name with them: theirs all start
+with `ao:`. The app's skills write the `notes.md` the dashboard reads, so they are not
+customisable: the files are read-only and the `ao_skill_guard` hook refuses an agent's edit.
+For different behaviour, copy one to `~/.claude/skills/<name>-mine/` and change that one.
 
-**They install themselves.** Every launch copies the 15 skills and the hook scripts into
-`~/.claude/skills/`, so they arrive with the app and move forward with it — nothing to run.
-Contributors editing `skills/` have a script for getting a working tree in place without a
-rebuild; it is documented in
-[ADR-016](docs/adr/ADR-016-skills-reach-claude-skills-by-launch-sync-install-sh-is-the-fallback.md).
+**Coming from 0.29 or earlier?** Those versions copied the skills into `~/.claude/skills/`.
+At the first launch, the app removes the copies you never edited, moves the ones you did to
+`~/.claude/skills/.ao-archive/<date>/`, and says on screen what it moved. The design is in
+[ADR-017](docs/adr/ADR-017-skills-ship-as-a-plugin-loaded-only-by-app-sessions.md).
 
 | Skill | What it does |
 |---|---|
-| `/start-session <CAT> <ticket> <name>` | Create the session's folder + `notes.md` under the category's folder, register it, and — only when that folder is inside a git repo — fetch and rebase the branch onto `origin`. The branch is read from the checkout when you did not name one, so being inside a repo is what triggers this, not the Branch field |
-| `/close-session` | Wrap up the session: summarise into `notes.md` + append a history entry tagged with the session id |
-| `/save-session` | Checkpoint mid-flight (same summary as close, marked `(in progress)`) **without** closing it — handy before a context compaction |
-| `/sync-refs <notes>` | Realign one session's references: each ticket's current status from the tracker (via MCP) and any pull request whose branch names one of its tickets. Run by the dashboard's **Sync** |
-| `/wrap-session <notes> <id>` | The headless twin of `/close-session`, run by the dashboard's **Close** button: steps 1–6 only, no distil and no questions — `--print` has no one to answer them |
-| `/restart-session <slug>` | Reload a session's notes **and its recorded session id** into a fresh session (history stays linked) |
-| `/archive-session <slug>` | Mark a session archived (drops it from the active list) |
-| `/import-session <CAT> <name>` | Bind an existing Claude Code session to a `notes.md` and register it, under a chosen space and category. Run by first-run setup |
-| `/ask-other-models <model> [question]` | A second opinion from another model: say *"ask GPT what it thinks"* or *"start a multi-model investigation with GPT"* and the session's agent invites it (GPT through Codex, Copilot, or another Claude model), asks, and weighs the answer with you. The invited model reads the session and never writes |
-| `/rename-category <OLD> <NEW>` | Rename a category everywhere — moves the folder, re-tags notes, updates config |
-| `/skill-propose` | Turn what this session taught into a new skill, or a patch to an existing one. With you there on a repeated correction it shows the verbatim change and applies it on your yes, logging it to `~/.claude/skills-applied.log`; otherwise it stages it for `/skills-review` |
-| `/skills-review` | The approval gate for staged proposals: list, diff, then approve or reject. Where a proposal lands when nobody was there to answer it |
-| `/skills-curate` | Periodic pass over the whole set: refresh usage, report `active`/`stale`/`archived`, stage merges of overlapping skills |
-| `/learn` | Write one atomic note into this space's knowledge notes **the moment** something durable is learned — not at session close |
-| `/route <ticket \| topic>` | A **Context Brief before you investigate**: this space's knowledge notes + past session notes + your tracker, summarised. Read-only |
+| `/ao:start-session <CAT> <ticket> <name>` | Create the session's folder + `notes.md` under the category's folder, register it, and — only when that folder is inside a git repo — fetch and rebase the branch onto `origin`. The branch is read from the checkout when you did not name one, so being inside a repo is what triggers this, not the Branch field |
+| `/ao:close-session` | Wrap up the session: summarise into `notes.md` + append a history entry tagged with the session id |
+| `/ao:save-session` | Checkpoint mid-flight (same summary as close, marked `(in progress)`) **without** closing it — handy before a context compaction |
+| `/ao:sync-refs <notes>` | Realign one session's references: each ticket's current status from the tracker (via MCP) and any pull request whose branch names one of its tickets. Run by the dashboard's **Sync** |
+| `/ao:wrap-session <notes> <id>` | The headless twin of `/ao:close-session`, run by the dashboard's **Close** button: steps 1–6 only, no distil and no questions — `--print` has no one to answer them |
+| `/ao:restart-session <slug>` | Reload a session's notes **and its recorded session id** into a fresh session (history stays linked) |
+| `/ao:archive-session <slug>` | Mark a session archived (drops it from the active list) |
+| `/ao:import-session <CAT> <name>` | Bind an existing Claude Code session to a `notes.md` and register it, under a chosen space and category. Run by first-run setup |
+| `/ao:ask-other-models <model> [question]` | A second opinion from another model: say *"ask GPT what it thinks"* or *"start a multi-model investigation with GPT"* and the session's agent invites it (GPT through Codex, Copilot, or another Claude model), asks, and weighs the answer with you. The invited model reads the session and never writes |
+| `/ao:rename-category <OLD> <NEW>` | Rename a category everywhere — moves the folder, re-tags notes, updates config |
+| `/ao:skill-propose` | Turn what this session taught into a new skill, or a patch to an existing one. With you there on a repeated correction it shows the verbatim change and applies it on your yes, logging it to `~/.claude/skills-applied.log`; otherwise it stages it for `/ao:skills-review` |
+| `/ao:skills-review` | The approval gate for staged proposals: list, diff, then approve or reject. Where a proposal lands when nobody was there to answer it |
+| `/ao:skills-curate` | Periodic pass over the whole set: refresh usage, report `active`/`stale`/`archived`, stage merges of overlapping skills |
+| `/ao:learn` | Write one atomic note into this space's knowledge notes **the moment** something durable is learned — not at session close |
+| `/ao:route <ticket \| topic>` | A **Context Brief before you investigate**: this space's knowledge notes + past session notes + your tracker, summarised. Read-only |
 
 Categories, note locations and knowledge-notes folders all come from your shared config, so the skills and the app stay in sync.
 
@@ -289,25 +277,17 @@ setting its own). A hook you have already enabled globally is not injected a sec
 
 | Hook | Event | What it closes |
 |---|---|---|
-| `ao_skill_guard.py` | `PreToolUse` (`Edit`, `Write`…) | The 15 skills are the app's; an edit to one is refused with the reason and the alternative — a skill of your own under another name. |
-| `ao_autosave.py` | `Stop` | The checkpoint only happened when someone typed `/save-session`. This has the model run it itself — at 75 % and again at 90 % of context, and after 30 minutes without a checkpoint while the conversation moved. The figure is the session's real context percentage from the statusline cache, not a transcript byte count. |
+| `ao_skill_guard.py` | `PreToolUse` (`Edit`, `Write`…) | The app's skills are the app's; an edit to one is refused with the reason and the alternative — a skill of your own under another name. |
+| `ao_autosave.py` | `Stop` | The checkpoint only happened when someone typed `/ao:save-session`. This has the model run it itself — at 75 % and again at 90 % of context, and after 30 minutes without a checkpoint while the conversation moved. The figure is the session's real context percentage from the statusline cache, not a transcript byte count. |
 | `ao_checkpoint_relay.py` | `UserPromptSubmit` | The advice `ao_autosave` gives at 75 % and after 30 minutes is shown to you, but a Stop hook cannot show it to the model. This hands it over with your next message, once. |
 | `ao_precompact.py` | `PreCompact` | Compaction is when a session forgets. This appends an `(in progress)` line to the session history with the transcript path and the moment — the summary stays the model's to write, and the next hook says so once tools are back. |
-| `ao_session_start.py` | `SessionStart` | The `/learn` habit — write a durable fact the moment it emerges — depended on whose `CLAUDE.md` the session loaded. This states it at every tracked session's start; after a compaction with stale notes, it asks for `/save-session` first. |
-| `pr_attach.py` | `PostToolUse` (`Bash`, or the GitHub MCP create tool) | A session's PRs are read from its `notes.md`, which only the skills write — so a PR opened mid-session is invisible until your next `/save-session`, exactly when the link matters most. This attaches the URL the moment `gh pr create` (or `edit`, `reopen`) prints it, or the GitHub MCP server's `create_pull_request` returns it. The URL is always taken from the tool's result, never from its input. |
-| `learn_nudge.py` | `UserPromptSubmit` | `/learn` and `/skill-propose` say "use PROACTIVELY", but nothing forces the check at the turn a correction actually lands. This reads your message and, on a short high-precision phrase list, injects a one-line reminder for that turn. |
+| `ao_session_start.py` | `SessionStart` | The `/ao:learn` habit — write a durable fact the moment it emerges — depended on whose `CLAUDE.md` the session loaded. This states it at every tracked session's start; after a compaction with stale notes, it asks for `/ao:save-session` first. |
+| `pr_attach.py` | `PostToolUse` (`Bash`, or the GitHub MCP create tool) | A session's PRs are read from its `notes.md`, which only the skills write — so a PR opened mid-session is invisible until your next `/ao:save-session`, exactly when the link matters most. This attaches the URL the moment `gh pr create` (or `edit`, `reopen`) prints it, or the GitHub MCP server's `create_pull_request` returns it. The URL is always taken from the tool's result, never from its input. |
+| `learn_nudge.py` | `UserPromptSubmit` | `/ao:learn` and `/ao:skill-propose` say "use PROACTIVELY", but nothing forces the check at the turn a correction actually lands. This reads your message and, on a short high-precision phrase list, injects a one-line reminder for that turn. |
 
-**Enabling** them in `~/.claude/settings.json` — the file that decides which code Claude Code
-runs on your machine — extends all of this to sessions you start from a plain terminal.
-Nothing does that behind your back.
-
-**Two ways to enable them**, both equivalent:
-
-- **From the app** — first-run setup's last step, or **Settings → first-run setup** later.
-  It shows the exact `settings.json` it would write, copies your current one to a
-  timestamped backup, then writes atomically. It also tells you which are already enabled,
-  and offers nothing when all seven are.
-- **By hand** — they are ordinary Claude Code hook entries.
+**Sessions you start from a plain terminal** run none of them, and the app never edits
+`~/.claude/settings.json`. A hook you wired there yourself under an earlier version keeps
+running, and the app keeps its script current.
 
 Two things worth knowing about how they behave. `pr_attach` is the only one that **writes**:
 it requires a `gh pr create` (never `edit`, `list` or `view`, whose output is full of other
@@ -323,31 +303,29 @@ Both are silent and exit 0 on every path: a broken hook must never make a succes
 `gh pr create` look like a failure, or turn sending a message into a visible error. And
 `learn_nudge` only catches signal carried in your own wording — a gotcha you never phrase as
 a standing preference still relies on the model's judgment, or on the distil step of
-`/save-session` and `/close-session`.
+`/ao:save-session` and `/ao:close-session`.
 
 > [!IMPORTANT]
-> **Working from a clone? `git pull` alone does not update your skills.** It moves the repo's `skills/`; the copies Claude Code loads live in `~/.claude/skills/`, and a rebuild is what carries them across. **The app tells you when that has not happened** — a notice at launch and whenever the window regains focus, with an **Update** button that closes the gap. It needs no setup: a build from a clone watches that clone. Only this app's 15 skills are ever in scope, and one you had edited is restored and named — they are the app's, not customisable (see "Where they live"). A release `.dmg` has no clone to watch and stays quiet; its skills advance with the app. Details in [ADR-016](docs/adr/ADR-016-skills-reach-claude-skills-by-launch-sync-install-sh-is-the-fallback.md).
->
 > **Updating from an earlier version?** Your config **auto-migrates to v2** on first launch — named spaces + per-space knowledge-notes folders, with a `.v1-backup` kept (see [ADR-015](docs/adr/ADR-015-config-v1-to-v2-migration-flag-gated-self-cleaning.md)). Nothing to do by hand.
 
 ### Memory that beats compaction
 
-Long sessions force the assistant to **compact** its own history — silently dropping older context until it loses the thread. This app keeps what matters in `notes.md` on disk instead: `/close-session` records the goal, decisions and next steps **plus the session id**; `/restart-session` loads all of it — and that id — into a fresh conversation, so the chain back to the original is never broken. Need the literal transcript? `claude --resume <id>` replays it verbatim.
+Long sessions force the assistant to **compact** its own history — silently dropping older context until it loses the thread. This app keeps what matters in `notes.md` on disk instead: `/ao:close-session` records the goal, decisions and next steps **plus the session id**; `/ao:restart-session` loads all of it — and that id — into a fresh conversation, so the chain back to the original is never broken. Need the literal transcript? `claude --resume <id>` replays it verbatim.
 
-**And a second tier, across sessions.** A `notes.md` remembers *one* session; the decision that cost you an afternoon deserves to outlive it. Give a space a knowledge-notes folder and two things fill it: `/close-session` distils the session's high-signal decisions on the way out, and **`/learn` writes a note the moment something durable comes up** — which matters, because a session you never close teaches the next one nothing. `/learn` extends an existing note rather than adding a near-duplicate, and announces every write in one line; there is deliberately no approval prompt, since a prompt at every insight would defeat writing in flight.
+**And a second tier, across sessions.** A `notes.md` remembers *one* session; the decision that cost you an afternoon deserves to outlive it. Give a space a knowledge-notes folder and two things fill it: `/ao:close-session` distils the session's high-signal decisions on the way out, and **`/ao:learn` writes a note the moment something durable comes up** — which matters, because a session you never close teaches the next one nothing. `/ao:learn` extends an existing note rather than adding a near-duplicate, and announces every write in one line; there is deliberately no approval prompt, since a prompt at every insight would defeat writing in flight.
 
 The skill ships, but the *trigger* has to be in front of the assistant at all times to fire on its own. Sessions started from the app get it from a hook ([The hooks](#the-hooks)); for a session started elsewhere with the hooks not enabled, add this to your `~/.claude/CLAUDE.md`:
 
-> When something durable emerges mid-session — a preference or correction I stated, a stable fact about the environment, a gotcha with its workaround — invoke `/learn` then, not at the end. The test is: does writing this stop me repeating myself?
+> When something durable emerges mid-session — a preference or correction I stated, a stable fact about the environment, a gotcha with its workaround — invoke `/ao:learn` then, not at the end. The test is: does writing this stop me repeating myself?
 
-`/route <ticket | topic>` then reads that folder, your past session notes and — when a tracker is reachable — its tickets, to build a **Context Brief before you open the code**. It resolves *which* folder from the current session's space, so work and personal knowledge never bleed into each other.
+`/ao:route <ticket | topic>` then reads that folder, your past session notes and — when a tracker is reachable — its tickets, to build a **Context Brief before you open the code**. It resolves *which* folder from the current session's space, so work and personal knowledge never bleed into each other.
 
 ```mermaid
 flowchart LR
-    S1(["Session 1<br/>you + Claude"]) -->|/close-session| N["notes.md<br/>goal · decisions · next steps<br/>+ session id"]
-    N -->|"/restart-session &lt;slug&gt;"| S2(["Session 2<br/>fresh chat,<br/>briefed from the notes"])
+    S1(["Session 1<br/>you + Claude"]) -->|/ao:close-session| N["notes.md<br/>goal · decisions · next steps<br/>+ session id"]
+    N -->|"/ao:restart-session &lt;slug&gt;"| S2(["Session 2<br/>fresh chat,<br/>briefed from the notes"])
     N -->|"claude --resume &lt;id&gt;"| R(["The exact original<br/>transcript, replayed"])
-    S2 -->|/close-session| N
+    S2 -->|/ao:close-session| N
     classDef disk fill:#1e2230,stroke:#9b8cff,stroke-width:2px,color:#fff;
     class N disk;
 ```
@@ -398,7 +376,7 @@ Edit everything in the app's **Settings (⚙)** — spaces & their paths, catego
 }
 ```
 
-Each category names the **space** it lives under — the `root` key in the config (its folder is `<space path>/<CATEGORY>`), so the *same* category name can exist in several spaces, and the titlebar space selector scopes the view. Each space can carry a `vaultPath` — its **knowledge notes**: a plain folder of Markdown the session skills distil decisions into, and `/route` reads back before you investigate. Obsidian is a pleasant way to browse it; nothing requires it, and the config key is `knowledge` (the old `obsidian` key is still read). *(Back-compat: a legacy v1 config — `workRoot`/`personalRoot`, a category `scope` of `work`/`personal`, and `obsidian.workVaultPath`/`personalVaultPath` — is auto-migrated on launch to the `Work`/`Perso` spaces + per-space `vaultPath` (a backup is kept), so existing configs keep working untouched.)*
+Each category names the **space** it lives under — the `root` key in the config (its folder is `<space path>/<CATEGORY>`), so the *same* category name can exist in several spaces, and the titlebar space selector scopes the view. Each space can carry a `vaultPath` — its **knowledge notes**: a plain folder of Markdown the session skills distil decisions into, and `/ao:route` reads back before you investigate. Obsidian is a pleasant way to browse it; nothing requires it, and the config key is `knowledge` (the old `obsidian` key is still read). *(Back-compat: a legacy v1 config — `workRoot`/`personalRoot`, a category `scope` of `work`/`personal`, and `obsidian.workVaultPath`/`personalVaultPath` — is auto-migrated on launch to the `Work`/`Perso` spaces + per-space `vaultPath` (a backup is kept), so existing configs keep working untouched.)*
 
 **Ticket tracking — any tracker, not just Jira.** `ticketBaseUrl` is just a URL prefix: the app appends each session's ticket ID to it to make the ID clickable. Point it at whatever you use:
 
@@ -413,14 +391,14 @@ Leave it blank and ticket IDs simply show as a (non-clickable) tag. *(The legacy
 
 ## FAQ
 
-**Does it show all my sessions, or only ones started with `/start-session`?** Two sources, both automatic:
+**Does it show all my sessions, or only ones started with `/ao:start-session`?** Two sources, both automatic:
 
-- **Running** — *every live Claude Code session* on your machine shows up, managed or not. Unmanaged ones just carry less metadata (no goal/category/ticket) until you bring them in — through **first-run setup**, or with `/restart-session` for one you had managed before.
-- **Closed / Archived / Stale** — these list **managed** sessions: ones with a `notes.md` under your category roots (created by `/start-session`). That `notes.md` is what gives the dashboard the goal, history, and lifecycle state.
+- **Running** — *every live Claude Code session* on your machine shows up, managed or not. Unmanaged ones just carry less metadata (no goal/category/ticket) until you bring them in — through **first-run setup**, or with `/ao:restart-session` for one you had managed before.
+- **Closed / Archived / Stale** — these list **managed** sessions: ones with a `notes.md` under your category roots (created by `/ao:start-session`). That `notes.md` is what gives the dashboard the goal, history, and lifecycle state.
 
 **Can I import my existing / older Claude Code sessions?** Yes — that is what **first-run setup** is for. It scans `~/.claude` for every transcript a person actually typed in, shows you what each one opened with and left off at (**▸ Preview**), and imports the ones you tick, each to the space and category you choose. It runs itself once on a fresh install, and **Settings → First-run setup** re-runs it whenever you want. Live sessions need nothing either way — they are already in **Running**.
 
-Under the hood each import runs `/import-session`, which writes the `notes.md` and registers the session; `/restart-session <slug>` reopens one later. Setting a space's **path** only tells the app *where* to scan for managed sessions — it does not ingest transcripts on its own; the import pass does, and only for what you ticked.
+Under the hood each import runs `/ao:import-session`, which writes the `notes.md` and registers the session; `/ao:restart-session <slug>` reopens one later. Setting a space's **path** only tells the app *where* to scan for managed sessions — it does not ingest transcripts on its own; the import pass does, and only for what you ticked.
 
 ## Security
 
@@ -428,9 +406,9 @@ Under the hood each import runs `/import-session`, which writes the `notes.md` a
 - **Every shell interpolation is quoted** — `claude` runs through a login shell, because a Finder-launched app has no `claude` on its PATH; each value interpolated into that command line is POSIX single-quote escaped first. `open`, `osascript` and `git` are spawned with separate args, and AppleScript uses the `on run argv` pattern.
 - Folder / branch / URL inputs are **allowlist-validated** (absolute canonical path that exists and is a directory; a real git checkout whenever a branch is asked for; safe branch name; `github.com/owner/repo/pull/N`).
 - The session-file writes (archive · PR links / tickets · Doctor's repairs · Clean's archive-or-delete · the rollback of a half-done import) are **atomic**, target a real `notes.md` or a session folder two levels below a configured space, and are **confined under your configured roots** (canonicalized — no `../` escape). A Clean deletion goes to the OS Trash, not an unlink.
-- **The session skills** are app-owned: the app copies its bundled versions into `~/.claude/skills/` **silently at each launch**, plus on the Settings button. The write is confined to the 14 names it ships plus `lib/` and `.ao-base/`, never touches session transcripts or a skill of yours, and an older build stands down rather than revert a newer install. The files are installed read-only and the `ao_skill_guard` hook refuses an agent's edit to one; a copy forced anyway is restored and named.
+- **The session skills** load only in the sessions the app starts (`--plugin-dir`), from the app's own folder under `~/.config/ai-agents-orchestrator/`. Nothing is written under `~/.claude/skills`, except the one-time cleanup of what versions up to 0.29 installed there, which deletes only unedited copies and archives the rest. The files are read-only and the `ao_skill_guard` hook refuses an agent's edit to one.
 - External links open in your **system browser**, never inside the app.
-- **The app itself makes one network call**: it asks GitHub whether a newer release exists, at launch and at most every six hours — **Settings → General** turns it off. An update installs only when you click **Install**, and only if it is signed with the app's own key. It stores no secrets. Two buttons do reach out, through Claude Code rather than the app: **Sync** (tracker via MCP, `gh` for pull requests) and **Close** (`/wrap-session` runs `gh pr view` to attach the PR before filing the session). Both are things you press.
+- **The app itself makes one network call**: it asks GitHub whether a newer release exists, at launch and at most every six hours — **Settings → General** turns it off. An update installs only when you click **Install**, and only if it is signed with the app's own key. It stores no secrets. Two buttons do reach out, through Claude Code rather than the app: **Sync** (tracker via MCP, `gh` for pull requests) and **Close** (`/ao:wrap-session` runs `gh pr view` to attach the PR before filing the session). Both are things you press.
 
 ## Tech stack
 
@@ -451,13 +429,13 @@ Under the hood each import runs `/import-session`, which writes the `notes.md` a
 > - 🔀 **Pull requests carry their state** — open, merged, closed or draft, on the card and spelled out with each PR's title in the detail panel.
 > - 🏷 **Tickets carry their tracker's own status word** — `In Review`, `Triaged`, whatever your project calls it. Read through MCP, so the app itself never holds a tracker credential.
 > - ✅ **Close finishes a stale session properly** — it resumes the session headless, writes the summary, attaches the PRs, and moves it to Closed. No terminal opens.
-> - 🧠 **Knowledge notes build themselves** — `/learn` writes the moment something durable comes up, extending the note that already owns the subject; an opt-in hook now catches it the instant your own wording states a preference or correction, not only when you ask.
+> - 🧠 **Knowledge notes build themselves** — `/ao:learn` writes the moment something durable comes up, extending the note that already owns the subject; an opt-in hook now catches it the instant your own wording states a preference or correction, not only when you ask.
 > - 📂 **A session can start in any folder** — the ＋New form's **Start in** takes any directory, not only a git checkout: a notes tree, a scratch folder, wherever the work is. Only **Branch** still needs a checkout. It is also the way to keep git out of it entirely — a folder outside any repo means session start never fetches or rebases.
 > - 🌱 **Git is optional, and no worktree is ever created** — what decides whether git runs is whether the session opens inside a repo; the ＋New form carries that warning where the decision is made.
 > - 📥 **First-run setup brings your existing sessions in** — three steps: spaces and categories, then the Claude Code sessions already on this machine, then one import pass. Each session goes to the space and category you pick, and **▸ Preview** shows what it opened with and what it left off at before you decide. The first step also sets each space's knowledge-notes folder, your ticket tracker URL and the card density — the last with a live sample card, so you pick by looking.
 > - 🩺 **Doctor finds what is genuinely broken** — a session filed as closed while its process is still running, a frontmatter pointing at a conversation that no longer exists, a pidfile for a process that has exited. It reports; you tick what it repairs. A pruned transcript is ordinary ageing, and it says so rather than counting it as damage.
 > - 🧹 **Clean audits the rest by age** — it proposes what to archive and what to delete, using the same last-touched date the list already shows. Nothing is pre-ticked, and a deletion goes to the Trash.
-> - 🛡 **The app's skills keep themselves current, and stay the app's** — the 14 lifecycle skills are synced silently at launch like any app resource, installed read-only, and an agent's edit to one is refused by a hook. An older build never reverts a newer install. Want different behaviour? Copy a skill under another name and change that one — it is never touched.
+> - 🛡 **The app's commands stay out of your skills folder** — they load only in the sessions the app starts, as `/ao:start-session` and so on, and nothing is installed in `~/.claude`. A session you start elsewhere never sees them, and a skill of yours can never be replaced by one of them.
 >
 > Earlier releases: the [changelog](CHANGELOG.md) has the full history.
 

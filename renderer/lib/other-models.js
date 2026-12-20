@@ -55,7 +55,12 @@
   }
 
   const shq = (s) => `'${String(s).replace(/'/g, `'\\''`)}'`
-  const guide = (notesPath) => `python3 ~/.claude/skills/lib/ao_ask.py guide --session ${shq(notesPath)}`
+  // The plugin folder the backend reported at launch (app.js), else its default place.
+  const askScript = () => {
+    const dir = typeof globalThis !== 'undefined' && globalThis.AO_PLUGIN_DIR
+    return dir ? shq(`${dir}/skills/lib/ao_ask.py`) : '~/.config/ai-agents-orchestrator/plugin/skills/lib/ao_ask.py'
+  }
+  const guide = (notesPath) => `python3 ${askScript()} guide --session ${shq(notesPath)}`
 
   function inviteLine(invitees, notesPath) {
     const who = (invitees || []).map(i => i.label).join(', ')

@@ -28,7 +28,7 @@ Subcommands:
   rootof   <PATH>   → the root name whose path contains <PATH> (longest match), or ''
   bases             → newline-separated base dir of every (root, category) pair
   find     <SLUG>   → newline-separated notes.md paths matching <SLUG> across all
-                      (root, category) bases (for /restart-session, /close-session, /archive-session lookups)
+                      (root, category) bases (for /ao:restart-session, /ao:close-session, /ao:archive-session lookups)
 """
 import json
 import os

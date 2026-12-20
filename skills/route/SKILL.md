@@ -4,13 +4,13 @@ description: >-
   Use BEFORE investigating a bug, a ticket or an unfamiliar area — surfaces what past
   sessions already established so you do not re-derive it from the code. Builds a Context
   Brief from this space's knowledge notes, your past session notes, and (if a tracker is
-  reachable) its tickets. Read-only. Trigger on "/route", "context brief", "have we worked
+  reachable) its tickets. Read-only. Trigger on "/ao:route", "context brief", "have we worked
   on this before?", or proactively at the start of any debugging or implementation task.
 allowed-tools: Bash Read
 argument-hint: "<ticket | topic | error string>"
 ---
 
-# /route — a Context Brief before you dig
+# /ao:route — a Context Brief before you dig
 
 **Run this before opening the code, not after getting stuck.** What a past session
 concluded is invisible from the repo: a decision that took an afternoon leaves no trace in
@@ -21,7 +21,7 @@ Read-only. It never writes.
 
 ## Step 0 — The query
 
-`QUERY` = everything after `/route`, trimmed. Empty → print the usage line and stop.
+`QUERY` = everything after `/ao:route`, trimmed. Empty → print the usage line and stop.
 
 ## Step 1 — Resolve which notes to read, from the session's SPACE
 
@@ -30,7 +30,7 @@ this session lives. Resolve it — never hardcode a path, and never hardcode a s
 users name their own spaces.
 
 ```bash
-LIB="$HOME/.claude/skills/lib/aoconfig.py"
+LIB="${CLAUDE_PLUGIN_ROOT}/skills/lib/aoconfig.py"
 
 # Is this terminal a managed session? Its category names its space, which names its notes.
 CATEGORY=$(python3 - <<'PY'
@@ -86,7 +86,7 @@ are still worth searching.
 ## Step 2 — Search the knowledge notes
 
 ```bash
-SEARCH="$HOME/.claude/skills/lib/route_search.py"
+SEARCH="${CLAUDE_PLUGIN_ROOT}/skills/lib/route_search.py"
 echo "$VAULTS" | while IFS= read -r V; do
   [ -n "$V" ] || continue
   for F in INDEX.md README.md; do [ -f "$V/$F" ] && echo "index: $V/$F"; done
@@ -113,7 +113,7 @@ conclusion you need is in the body.
 ## Step 3 — Search past session notes
 
 ```bash
-python3 "$HOME/.claude/skills/lib/route_search.py" sessions "$QUERY"
+python3 "${CLAUDE_PLUGIN_ROOT}/skills/lib/route_search.py" sessions "$QUERY"
 ```
 
 Scoped to the configured roots, two levels deep — session notes live at

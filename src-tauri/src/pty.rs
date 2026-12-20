@@ -213,7 +213,7 @@ pub fn pty_spawn(
     cwd: String,
     cols: u16,
     rows: u16,
-    // When non-empty, restart the session via the /restart-session skill (rebuild from
+    // When non-empty, restart the session via the /ao:restart-session skill (rebuild from
     // notes) instead of --resume. Used for sessions whose transcript is gone, so
     // --resume can't find the conversation. Validated as a folder-slug.
     restart_slug: String,
@@ -285,16 +285,16 @@ pub fn pty_spawn(
                 .filter(|s| crate::is_valid_session_id(s));
         }
         // Verbatim command from start_session(embedded=true): `cd <dir> && [git checkout
-        // <branch> && ] claude --model X '/start-session …'`. Every interpolation was
+        // <branch> && ] claude --model X '/ao:start-session …'`. Every interpolation was
         // shell_quote'd in lib.rs, so it's safe to run as-is — same shape as the
-        // /restart-session branch, which already runs a slash command in the pty.
+        // /ao:restart-session branch, which already runs a slash command in the pty.
         command
     } else if restart_slug.is_empty() {
-        // --permission-mode auto: the resumed session must be able to run /close-session
-        // and /save-session (which WRITE notes.md and bail in plan mode). Without it a
+        // --permission-mode auto: the resumed session must be able to run /ao:close-session
+        // and /ao:save-session (which WRITE notes.md and bail in plan mode). Without it a
         // resume in plan mode can never record its close → it lingers as "stale". Matches
         // +New / Import.
-        let settings_arg = crate::launch_settings_arg();
+        let settings_arg = crate::launch_args();
         format!(
             "cd {} && claude --resume {}{} --permission-mode auto{}",
             shell_quote(&cwd),
@@ -303,15 +303,15 @@ pub fn pty_spawn(
             settings_arg,
         )
     } else {
-        // /restart-session rebuilds from notes — no transcript needed. Auto mode so the
-        // skill (which writes + re-registers) and a later /close-session aren't blocked.
-        let settings_arg = crate::launch_settings_arg();
+        // /ao:restart-session rebuilds from notes — no transcript needed. Auto mode so the
+        // skill (which writes + re-registers) and a later /ao:close-session aren't blocked.
+        let settings_arg = crate::launch_args();
         format!(
             "cd {} && claude{} --permission-mode auto{} {}",
             shell_quote(&cwd),
             model_flag(),
             settings_arg,
-            shell_quote(&format!("/restart-session {restart_slug}")),
+            shell_quote(&format!("/ao:restart-session {restart_slug}")),
         )
     };
     let mut cmd = CommandBuilder::new(&shell);

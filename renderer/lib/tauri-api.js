@@ -143,7 +143,7 @@
 
     // ── First-run setup ──
     // Import one session with no terminal to watch: the backend runs `claude --resume` +
-    // /import-session headless and resolves only once the registry actually carries the
+    // /ao:import-session headless and resolves only once the registry actually carries the
     // session, so the wizard's per-row tick means imported, not merely attempted.
     importSessionHeadless: (sessionId, category, name, root) =>
       invoke('import_session_headless', { sessionId: sessionId || '', category: category || '', name: name || '', root: root || '' })
@@ -163,8 +163,8 @@
     // could not verify — blocking is the recoverable mistake.
     pathsExist: (paths) => invoke('paths_exist', { paths: paths || [] }).catch(() => (paths || []).map(() => false)),
 
-    // ── Has the session's notes.md been freshly /close-session'd since `since` (ms)? ──
-    // Polled by the embedded "Close session" button after it injects /close-session, to
+    // ── Has the session's notes.md been freshly /ao:close-session'd since `since` (ms)? ──
+    // Polled by the embedded "Close session" button after it injects /ao:close-session, to
     // know when the AI wrap-up has been written (then it kills the pty).
     // false on error = "not yet": the caller (terminal.js endSession) polls this under a
     // TIMEOUT and falls back to a direct close marker, so an erroring command degrades to
@@ -172,13 +172,13 @@
     notesClosedSince: (notesPath, since) =>
       invoke('notes_closed_since', { notesPath: notesPath || '', sinceMs: since || 0 }).catch(() => false),
     // Stamp a close marker directly into notes.md (guaranteed-close fallback when
-    // /close-session produced no fresh wrap-up). Moves the session to Closed.
+    // /ao:close-session produced no fresh wrap-up). Moves the session to Closed.
     // sinceMs = when this Close began: a close written since then is not doubled, an older
     // one (this morning's) does not count. Omitted = now.
     closeSession: (notesPath, sinceMs) =>
       invoke('close_session', { notesPath: notesPath || '', sinceMs: typeof sinceMs === 'number' ? sinceMs : null }).then(() => ({ ok: true })).catch((e) => ({ ok: false, error: String(e) })),
     // Wrap up a session for real, without opening a terminal: resumes it headless and
-    // lets /wrap-session write the summary. Slow by nature (it re-reads the whole
+    // lets /ao:wrap-session write the summary. Slow by nature (it re-reads the whole
     // conversation) and always ends Closed — it falls back to the plain marker itself.
     wrapSession: (notesPath, sessionId, cwd) =>
       invoke('wrap_session', { notesPath: notesPath || '', sessionId: sessionId || '', cwd: cwd || '' })
@@ -199,7 +199,7 @@
         .then((status) => ({ ok: true, status: status || {} }))
         .catch((e) => ({ ok: false, error: String(e) })),
 
-    // Realign a session's tickets and PRs by running /sync-refs headless. Slow (an
+    // Realign a session's tickets and PRs by running /ao:sync-refs headless. Slow (an
     // agent pass over a tracker and some repos) and the only reason Sync takes seconds
     // rather than an instant.
     // Returns { summary, prs } — the PR list read back from the file the agent rewrote,
@@ -209,45 +209,14 @@
         .then((r) => ({ ok: true, summary: String((r && r.summary) || ''), prs: (r && r.prs) || [] }))
         .catch((e) => ({ ok: false, error: String(e) })),
 
-    // ── Shipped Claude Code hooks (src-tauri/src/hooks.rs) ──
-    // Copying a hook script is inert; WIRING it edits ~/.claude/settings.json, which is
-    // never done without the user seeing the exact result first — hence preview + wire.
-    // [] on error: step 4 then lists no hook and offers no write — the safe direction,
-    // since the alternative is offering to edit settings.json on data we could not read.
-    hooksStatus: () => invoke('hooks_status').catch(() => []),
-    // '' on error = "leave the key alone". merge_settings treats blank as no-op, never as
-    // clear, so a failed read can at worst leave advisorModel untouched.
-    advisorModel: () => invoke('advisor_model').catch(() => ''),
-    hooksWirePreview: (files, advisor) =>
-      invoke('hooks_wire_preview', { files, advisor: advisor || null })
-        .then((p) => ({ ok: true, ...p }))
-        .catch((e) => ({ ok: false, error: String(e) })),
-    wireHooks: (files, advisor) =>
-      invoke('wire_hooks', { files, advisor: advisor || null })
+    // ── App plugin (src-tauri/src/legacy_install.rs) ──
+    // Writes this build's plugin and removes the copies older versions put in ~/.claude.
+    // { ok, removed, archived, archive_dir, hooks_removed, config_seeded, … }: the launch
+    // notice names what moved, so nothing leaves ~/.claude without the user being told.
+    preparePlugin: () =>
+      invoke('prepare_plugin')
         .then((r) => ({ ok: true, ...(r || {}) }))
         .catch((e) => ({ ok: false, error: String(e) })),
-
-    // ── Session skills installer (src-tauri/src/skills.rs) ──
-    // status: which bundled skills are already in ~/.claude/skills (drives the banner).
-    // On error → null, and the banner's `if (!status) return` stands down. It used to fake
-    // `installed: true`, which read a FAILED status call as "skills present": the install
-    // offer then never appeared, and nothing said why. Unknown must not masquerade as fine.
-    skillsStatus: () => invoke('skills_status').catch(() => null),
-    // Keep the app-owned skills at this build's versions. manual=false (launch):
-    // direction-guarded — stands down if the tree already matches a bundle at least as
-    // recent, so an older binary never reverts a fresher install.sh run. manual=true
-    // (Settings): this build's versions on demand. Either way, a skill edited outside
-    // the installers is copied under .archive/ before being overwritten — reported in
-    // `backed_up`, never silently destroyed.
-    syncSkills: (manual) =>
-      invoke('sync_skills', { manual: !!manual })
-        .then((r) => ({ ok: true, ...(r || {}) }))
-        .catch((e) => ({ ok: false, error: String(e) })),
-    // After `git pull` in a clone: is the checkout behind this install now ahead of what it
-    // installed? → { repo, checkout_epoch, installed_epoch }, or null when there is nothing
-    // to offer. On error → null too: this is a courtesy notice, and a failed check must
-    // read as "nothing to say", never as a banner about an update that may not exist.
-    checkoutUpdate: () => invoke('checkout_update').catch(() => null),
     // A newer published release → { version, current, notes }; null when checked and
     // nothing is newer; undefined when the check itself failed (offline, feed down), which
     // the banner treats as "nothing to say" and asks again at the next focus.
@@ -257,12 +226,6 @@
     appUpdateInstall: () =>
       invoke('app_update_install')
         .then(() => ({ ok: true }))
-        .catch((e) => ({ ok: false, error: String(e) })),
-    // Runs that checkout's `install.sh --all` (the path is the backend's, never ours).
-    // { ok, report } — the script's own output, which names what it replaced and archived.
-    updateFromCheckout: () =>
-      invoke('update_from_checkout')
-        .then((report) => ({ ok: true, report: String(report || '') }))
         .catch((e) => ({ ok: false, error: String(e) })),
     // ── Doctor (src-tauri/src/doctor.rs) ──
     // The scan is read-only; the repair applies only the finding ids handed to it. Kept
@@ -275,13 +238,6 @@
       invoke('doctor_repair', { ids })
         .then((r) => r || { fixed: [], failed: [] })
         .catch((e) => ({ fixed: [], failed: [{ id: 'doctor', error: String(e) }] })),
-
-    // First-contact install only (the launch banner's button): writes missing skills,
-    // never touches an existing one. The user opts in here; sync takes over afterwards.
-    installSkills: (force) =>
-      invoke('install_skills', { force: !!force })
-        .then((r) => ({ ok: true, ...(r || {}) }))
-        .catch((e) => ({ ok: false, error: String(e) })),
 
     // ── Detach into its own window + pin (src-tauri/src/lib.rs) ──
     // Propagates: a failed detach must surface, since app.js closes the drawer right after —

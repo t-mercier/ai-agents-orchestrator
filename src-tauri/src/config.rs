@@ -557,9 +557,7 @@ fn scope_roots(roots: &[Value], work_path: &str, personal_path: &str) -> (String
     (work, personal)
 }
 
-/// The default config written on a fresh install (v2 schema). Kept in sync with the
-/// seed in `scripts/install.sh` — the two install paths (git clone + the in-app
-/// skills installer) must produce the same starting config.
+/// The default config written on a fresh install (v2 schema): one space, one category.
 pub fn default_config() -> Value {
     json!({
         "version": 2,
@@ -576,8 +574,8 @@ pub fn default_config() -> Value {
 }
 
 /// Write the default config if none exists yet. Returns whether a file was written.
-/// Used by the in-app skills installer so a `.dmg`-only user gets a working config
-/// (the skills' Python helper reads the raw file from disk).
+/// Runs at every launch (`prepare_plugin`): the skills' Python helper reads the raw file
+/// from disk, so it has to exist before the first session.
 pub fn seed_default_if_absent() -> Result<bool, String> {
     if config_path().exists() {
         return Ok(false);
@@ -587,7 +585,7 @@ pub fn seed_default_if_absent() -> Result<bool, String> {
 }
 
 /// Absolute base dir for every configured category (`<root path>/<CAT>`), so the
-/// installer can pre-create them (mirrors `install.sh` step 4). Reads the derived
+/// launch can pre-create them. Reads the derived
 /// `scanDirs`, so root resolution stays single-sourced in `derive()`.
 pub fn category_base_dirs() -> Vec<PathBuf> {
     load()

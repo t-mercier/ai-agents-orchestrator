@@ -2,7 +2,7 @@
 """Skill usage tracker — derives per-skill activity from Claude Code transcripts.
 
 Why transcripts and not a hook: a `PostToolUse` hook only sees skills the *agent*
-invoked via the `Skill` tool. Skills the *user* types (`/close-session`) are injected
+invoked via the `Skill` tool. Skills the *user* types (`/ao:close-session`) are injected
 into the message without a tool call, so a hook never fires for them — it would
 systematically undercount the most-used skills. The transcripts carry an
 `attributionSkill` field written by the harness for BOTH paths, so that is the
@@ -10,7 +10,7 @@ source of truth here.
 
 State model mirrors Hermes' curator (agent/curator.py): active → stale → archived,
 driven by real activity, never by a model's judgement. Consolidation decisions are a
-separate, content-based job (see the /skills-curate skill) — deliberately not here.
+separate, content-based job (see the /ao:skills-curate skill) — deliberately not here.
 
     python3 skill_usage.py scan      # incremental refresh of the state file
     python3 skill_usage.py report    # table: state, uses, last activity
@@ -170,7 +170,7 @@ def scan(verbose=True):
                                                 "first_seen_at": None, "last_activity_at": None})
                 # use_count = distinct sessions the skill was used in. Counting attributed
                 # LINES would conflate one long invocation with many short ones (a single
-                # /close-session run attributes dozens of lines).
+                # /ao:close-session run attributes dozens of lines).
                 known = set(row.get("sessions") or [])
                 known |= agg["sessions"]
                 row["sessions"] = sorted(known)
@@ -260,7 +260,7 @@ def report():
 
 
 def candidates(include_mine=False):
-    """The curation candidate list, ownership-filtered. `/skills-curate` reads this.
+    """The curation candidate list, ownership-filtered. `/ao:skills-curate` reads this.
 
     Default is agent-proposed skills only. --include-mine widens it to hand-written
     skills so clusters can be *reported*, but those must never be archived or moved.

@@ -15,6 +15,12 @@
   const RESUMABLE = /^[A-Za-z0-9_-]+$/
   const resumeId = (sid) => (sid && RESUMABLE.test(sid) ? sid : null)
   const clean = (skill) => String(skill || '').trim().replace(/^\//, '')
+  // The app's own skills ship in its Claude Code plugin, named `ao`, so a session runs them
+  // as `/ao:<name>`. Kept in step with skills/ by a test.
+  const APP_SKILLS = ['archive-session', 'ask-other-models', 'close-session', 'import-session', 'learn',
+    'rename-category', 'restart-session', 'route', 'save-session', 'skill-propose', 'skills-curate',
+    'skills-review', 'start-session', 'sync-refs', 'wrap-session']
+  const slash = (name) => (APP_SKILLS.includes(name) ? '/ao:' : '/') + name
 
   function decide(skill, ctx) {
     const name = clean(skill)
@@ -30,9 +36,9 @@
             : 'This session is waiting on an answer — typing into its terminal now would answer for you. Reply first.',
         }
       }
-      return { mode: 'terminal', input: '/' + name + '\r' }
+      return { mode: 'terminal', input: slash(name) + '\r' }
     }
-    return { mode: 'headless', prompt: '/' + name, resume: resumeId(c.sessionId) }
+    return { mode: 'headless', prompt: slash(name), resume: resumeId(c.sessionId) }
   }
 
   function tooltip(skill, ctx) {
@@ -40,9 +46,9 @@
     if (!name) return 'Pin a skill to this slot'
     const d = decide(name, ctx)
     if (d.mode === 'blocked') return d.reason
-    if (d.mode === 'terminal') return `/${name} — typed into this session's terminal`
-    return `/${name} — headless run${d.resume ? ', resuming this session' : ''}`
+    if (d.mode === 'terminal') return `${slash(name)} — typed into this session's terminal`
+    return `${slash(name)} — headless run${d.resume ? ', resuming this session' : ''}`
   }
 
-  return { decide, tooltip, resumeId, clean }
+  return { decide, tooltip, resumeId, clean, slash, APP_SKILLS }
 })

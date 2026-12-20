@@ -1,6 +1,6 @@
 //! Creating a Codex or Copilot session. The app writes its notes.md itself: the app skills
 //! that create a Claude Code session's notes do not run inside those tools yet. The file has
-//! the frontmatter `/start-session` writes, plus `agent:`, so every reader of notes.md
+//! the frontmatter `/ao:start-session` writes, plus `agent:`, so every reader of notes.md
 //! treats it like any other session.
 
 use super::AgentId;
@@ -29,7 +29,7 @@ pub(crate) fn one_line(value: &str) -> Result<&str, String> {
     }
 }
 
-/// The notes.md text, section for section what `/start-session` writes.
+/// The notes.md text, section for section what `/ao:start-session` writes.
 pub(crate) fn notes_text(n: &NewNotes) -> String {
     let mut fm = vec![
         format!("session_id: {}", n.session_id),
@@ -70,9 +70,10 @@ pub(crate) fn first_prompt(name: &str, notes_path: &str) -> String {
          Keep them current as you work: dated entries under \"Decisions made\", the files you change under \
          \"Files touched\", and an up-to-date \"Next steps\". Fill in \"Goal\" now if it is empty, then ask me \
          what to do. When I ask for another model's view (GPT, Copilot, Claude: \"start a multi-model investigation \
-         with GPT\"), invite it and consult it with: python3 ~/.claude/skills/lib/ao_ask.py invite --session {q} <gpt | copilot | claude:opus> \
+         with GPT\"), invite it and consult it with: python3 {lib}/ao_ask.py invite --session {q} <gpt | copilot | claude:opus> \
          (then follow what it prints). Run it outside your sandbox: it needs the network.",
         q = crate::pty::shell_quote(notes_path),
+        lib = crate::pty::shell_quote(&crate::plugin::lib_dir().to_string_lossy()),
     )
 }
 

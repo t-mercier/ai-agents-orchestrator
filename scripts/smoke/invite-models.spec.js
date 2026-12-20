@@ -94,7 +94,7 @@ test('Invite writes the invitees, then pastes the line and presses Enter', async
   const [paste, enter] = await calls(page, 'pty_input')
   expect(paste.sessionId).toBe('pty:' + PAY)
   expect(paste.data.startsWith('\x1b[200~Other models are invited to this session: GPT (Codex), Copilot · gpt-5.4.')).toBe(true)
-  expect(paste.data).toContain(`ao_ask.py guide --session '${PAY}'`)
+  expect(paste.data).toContain(`/plugin/skills/lib/ao_ask.py' guide --session '${PAY}'`)
   expect(enter.data).toBe('\r')
 })
 

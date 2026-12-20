@@ -7,14 +7,14 @@ description: >-
   produced it is the defect. Do not wait for the session to close. With the user present on
   that second correction, show the verbatim change (or a scope card for a new skill) and
   apply it on their yes, logging it to ~/.claude/skills-applied.log; otherwise stage it in
-  ~/.claude/skills-pending/ for /skills-review. Fires only when the session actually taught
-  something reusable; stays silent otherwise. Trigger on "/skill-propose", "propose a
+  ~/.claude/skills-pending/ for /ao:skills-review. Fires only when the session actually taught
+  something reusable; stays silent otherwise. Trigger on "/ao:skill-propose", "propose a
   skill", "fais-en une skill", "capture ça en skill", "on pourrait pas améliorer la skill ?".
 allowed-tools: Bash Read Write Edit
 argument-hint: "[a hint about what to capture]"
 ---
 
-# /skill-propose — stage a skill from what this session learned
+# /ao:skill-propose — stage a skill from what this session learned
 
 Turns *how we got there* into a reusable skill. This is the **procedural** twin of the
 knowledge distil: `/distil` promotes decisions and facts (declarative) to the notes, this
@@ -27,7 +27,7 @@ promotes workflows (procedural) to `skills/`.
    persistent regression. What they see is the verbatim wording, never a summary — a yes
    on a description they have not read is the thing this rule exists to prevent. With them
    present, Step 3c shows it and applies on their yes; otherwise the proposal goes to
-   `~/.claude/skills-pending/` and `/skills-review` promotes it. Either way the change is
+   `~/.claude/skills-pending/` and `/ao:skills-review` promotes it. Either way the change is
    appended to `~/.claude/skills-applied.log`, which is how it gets undone.
 2. **Stay silent when nothing qualifies.** A proposal at every invocation is how you end
    up with forty half-overlapping skills. If no criterion below fires, say so in one
@@ -38,7 +38,7 @@ promotes workflows (procedural) to `skills/`.
 If plan mode is active (a `Plan mode is active` system reminder is present): stop and print:
 
 > ⚠️ Plan mode is active — this skill writes files and will be blocked.
-> Switch to auto mode, then re-run `/skill-propose`.
+> Switch to auto mode, then re-run `/ao:skill-propose`.
 
 ## Step 1 — Does anything qualify?
 
@@ -116,7 +116,7 @@ Before staging a patch, check whether the target is one of the app's own lifecyc
 skills:
 
 ```bash
-[ -d ~/.claude/skills/.ao-base/<target-slug> ] && echo "app-owned"
+[ -f "${CLAUDE_PLUGIN_ROOT}/skills/<target-slug>/SKILL.md" ] && echo "app-owned"
 ```
 
 An app-owned skill is **not patched — ever.** The dashboard depends on what these
@@ -125,8 +125,8 @@ read-only, the `ao_skill_guard` hook refuses the edit and `patch_apply.py` refus
 target. So the proposal changes shape: it becomes a **new skill of the user's own**.
 
 - Name it `<target>-<short suffix>` (e.g. `save-session-mine`), or the name the user
-  gives. Seed it from the app's copy (`cp -R ~/.claude/skills/<target>
-  ~/.claude/skills/<new-name>`), set `name:` in its frontmatter to the new name, then
+  gives. Seed it from the app's copy (`cp -R "${CLAUDE_PLUGIN_ROOT}/skills/<target>"
+  ~/.claude/skills/<new-name>`, then `chmod -R u+w` it), set `name:` in its frontmatter to the new name, then
   apply the change **to that copy** — which is theirs, so the ordinary rules below apply.
 - Say plainly in the report that `/<target>` stays exactly the app's version and that the
   new skill is the one to invoke for the changed behaviour.
@@ -221,7 +221,7 @@ Then **verify the proposal mechanically** before you report it — do not eyebal
 anchors:
 
 ```bash
-python3 ~/.claude/skills/lib/patch_apply.py check ~/.claude/skills-pending/<slug>.patch.md
+python3 ${CLAUDE_PLUGIN_ROOT}/skills/lib/patch_apply.py check ~/.claude/skills-pending/<slug>.patch.md
 ```
 
 It parses the blocks, resolves the target and requires every `old_string` to match
@@ -230,12 +230,12 @@ user that its own applier rejects.
 
 ## Step 3c — The fast path: propose it here, apply it on a yes
 
-**When this applies:** the user is present in a live session (not a headless `/wrap-session`
+**When this applies:** the user is present in a live session (not a headless `/ao:wrap-session`
 or a background run) and Step 1 fired on **criterion 3, the second time** — they corrected
 the same thing twice, or one output went through a second rewrite pass. That is the moment
 the missing instruction is obvious to both of you and the context is still in their head.
 
-Then do NOT stage and point at `/skills-review`. Staging is right when nobody is there to
+Then do NOT stage and point at `/ao:skills-review`. Staging is right when nobody is there to
 answer; when they are, a deferred review means reading a diff next week with no memory of
 why it was written, which is worse review, not safer review.
 
@@ -267,7 +267,7 @@ Say it in the conversation, in this shape and nothing longer:
    ceremony is the thing being removed.
 
 On a clear yes, write the patch to `~/.claude/skills-pending/<slug>.patch.md` as Step 3b
-describes, then apply it exactly as `/skills-review` Step 3 does — `check`, capture the
+describes, then apply it exactly as `/ao:skills-review` Step 3 does — `check`, capture the
 `diff`, `apply`, append the diff to the log, delete the patch file. The pending file is a
 temporary artifact here, not a proposal waiting for anyone.
 
@@ -296,12 +296,12 @@ Then one question: "Scope look right?" On a clear yes, write the full skill stra
 `~/.claude/skills/<slug>/SKILL.md` per Step 3a — keeping the `origin: agent-proposed` /
 `source_session:` / `version:` frontmatter, which is what tells them later what they wrote
 and what was proposed. Append to `~/.claude/skills-applied.log`, in the header shape the
-log already uses — `/skills-review` lists the last entries with `grep '^==='`, so a line
+log already uses — `/ao:skills-review` lists the last entries with `grep '^==='`, so a line
 that does not start that way is invisible in the timeline rather than merely untidy:
 
 ```bash
 printf '=== %s  create  %s\n%s\n\n' "$(date +'%Y-%m-%d %H:%M')" "<slug>" \
-  "created by /skill-propose (fast path) → ~/.claude/skills/<slug>/SKILL.md" \
+  "created by /ao:skill-propose (fast path) → ~/.claude/skills/<slug>/SKILL.md" \
   >> ~/.claude/skills-applied.log
 ```
 
@@ -328,6 +328,6 @@ When Step 3c did not apply — nobody was there to answer, or the answer was not
 
 - what was staged (new skill or patch to which skill), and its path;
 - **which criterion fired** — the user needs this to judge whether it was worth it;
-- `Review with /skills-review.`
+- `Review with /ao:skills-review.`
 
 Never claim the skill is active. It is not, until approved.

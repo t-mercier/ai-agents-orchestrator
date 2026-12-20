@@ -46,6 +46,14 @@ describe('other models', () => {
     expect(line).not.toContain('\n')
   })
 
+  test('the guide runs the plugin copy the backend reported, quoted', () => {
+    globalThis.AO_PLUGIN_DIR = "/h/it's/plugin"
+    try {
+      expect(M.inviteLine(M.withIds([{ cli: 'codex' }]), '/n.md'))
+        .toContain("python3 '/h/it'\\''s/plugin/skills/lib/ao_ask.py' guide --session '/n.md'")
+    } finally { delete globalThis.AO_PLUGIN_DIR }
+  })
+
   test('the line is pasted, then Enter is pressed apart', () => {
     expect(M.pasteThenEnter('hi')).toEqual(['\x1b[200~hi\x1b[201~', '\r'])
   })

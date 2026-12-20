@@ -110,11 +110,13 @@ def parse(text):
     return fm, changes
 
 
+# The app's own skills sit beside this file, in the plugin the app extracts at each launch.
+APP_SKILLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
 def app_owned(target):
-    """The app keeps a pristine copy of every skill it ships under .ao-base/<name>; that
-    marker is how every side (the app's sync, the ao_skill_guard hook, this tool) agrees
-    on what is the app's."""
-    return os.path.isdir(os.path.join(claude_home(), "skills", ".ao-base", target))
+    """True for a skill the app ships: its folder exists next to lib/ in the plugin."""
+    return target != "lib" and os.path.isfile(os.path.join(APP_SKILLS, target, "SKILL.md"))
 
 
 def target_path(fm):
@@ -124,11 +126,11 @@ def target_path(fm):
     if "/" in target or target.startswith("."):
         raise PatchError(f"unsafe target {target!r}")
     if app_owned(target):
-        # Not a safety check — a decision. These skills write the notes.md the dashboard
-        # reads; a patched one breaks it silently, and the next sync restores it anyway.
+        # A decision, not a safety check: these skills write the notes.md the dashboard
+        # reads, so a patched one breaks it silently, and the app restores it at next launch.
         raise PatchError(
-            f"/{target} is one of AI Agents Orchestrator's own skills and is not patched. "
-            f"Make a skill of your own instead: copy ~/.claude/skills/{target}/ to "
+            f"/ao:{target} is one of AI Agents Orchestrator's own skills and is not patched. "
+            f"Make a skill of your own instead: copy {os.path.join(APP_SKILLS, target)}/ to "
             f"~/.claude/skills/{target}-mine/, rename `name:` in its frontmatter, and target that."
         )
     return os.path.join(claude_home(), "skills", target, "SKILL.md")

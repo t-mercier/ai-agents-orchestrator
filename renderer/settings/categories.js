@@ -12,7 +12,7 @@
 
   // Name is READ-ONLY label: it mirrors a real folder on disk (<root>/<NAME>),
   // so editing it here would drift from reality (the app never moves folders).
-  // Renaming goes through the /rename-category skill, which moves the folder +
+  // Renaming goes through the /ao:rename-category skill, which moves the folder +
   // retags everything. Only the colour (a pure display preference) is editable.
   function addCatRow(cat = {}) {
     const name = cat.name || ''
@@ -153,7 +153,7 @@
   }
 
   // Categories are added by picking EXISTING folder(s) — the app never creates or
-  // renames folders (that stays in your hands / the /rename-category skill). Each
+  // renames folders (that stays in your hands / the /ao:rename-category skill). Each
   // chosen folder must sit directly under a space (a category maps to <space>/<NAME>).
   // Multi-select adds several at once; anything outside a space, invalid, or already
   // present is skipped with a summary.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""UserPromptSubmit hook: nudge the model to check /learn or /skill-propose the moment a
+"""UserPromptSubmit hook: nudge the model to check /ao:learn or /ao:skill-propose the moment a
 preference, correction, or reusable procedure lands — not at session close.
 
 Both skills already say "use PROACTIVELY" in their own description, but that framing lives
@@ -53,8 +53,8 @@ SIGNALS = (
 
 NUDGE = (
     "Signal check (learn_nudge hook): this message reads like a standing preference or "
-    "correction, not just a routing choice. Silently check it against /learn's Step 1 "
-    "criteria (or /skill-propose's, if what it teaches is a procedure rather than a fact) "
+    "correction, not just a routing choice. Silently check it against /ao:learn's Step 1 "
+    "criteria (or /ao:skill-propose's, if what it teaches is a procedure rather than a fact) "
     "and act now if it qualifies. If it doesn't, say nothing about this check — do not "
     "report a non-finding."
 )

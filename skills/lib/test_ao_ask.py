@@ -94,7 +94,7 @@ class Invite(unittest.TestCase):
         inv = A.read_invitees(t)
         self.assertEqual([(i["id"], i["label"]) for i in inv], [("gpt", "GPT (Codex)")])
         self.assertIn("## Other models", t); self.assertLess(t.index("## Other models"), t.index("## Session history"))
-        self.assertIn("ao_ask.py guide --session '/n/notes.md'", t)
+        self.assertIn("ao_ask.py' guide --session '/n/notes.md'", t)
         line = next(l for l in t.splitlines() if l.startswith("advisors: "))
         self.assertTrue(line.startswith('advisors: [{"id":"gpt","cli":"codex","model":"","label":"GPT (Codex)"}'))
         t2 = A.with_invitees(t, A.merge_invitees(inv, [("copilot", "gpt-5.4"), ("codex", "")]), "/n/notes.md")

@@ -6,13 +6,13 @@ description: >-
   session, and — only when that folder is inside a git repo — fetches and rebases
   the branch onto origin. No checkout and no worktree is ever created. Categories
   & note locations come from your config. Aborts if the folder already exists
-  (use /restart-session instead).
-  Trigger on "/start-session", "start a session", "/start-session FEAT PROJ-123 short-name".
+  (use /ao:restart-session instead).
+  Trigger on "/ao:start-session", "start a session", "/ao:start-session FEAT PROJ-123 short-name".
 allowed-tools: Bash Read Write AskUserQuestion
 argument-hint: "<CATEGORY> <TICKET-OR-NAME> [name]"
 ---
 
-# /start-session — open a session
+# /ao:start-session — open a session
 
 Bootstraps a per-session notes folder with a `notes.md`, registers the active
 session, and — only if that folder is inside a git repo — fetches and rebases the
@@ -26,7 +26,7 @@ Settings, not here.
 If plan mode is active (a `Plan mode is active` system reminder is present): stop and print:
 
 > ⚠️ Plan mode is active — this skill writes files and will be blocked.
-> Switch to auto mode, then re-run `/start-session`.
+> Switch to auto mode, then re-run `/ao:start-session`.
 
 ## Step 1 — Parse arguments
 
@@ -35,7 +35,7 @@ or empty/partial → prompt for missing fields with `AskUserQuestion`.
 
 - `CATEGORY` — match it case-insensitively against the configured categories, then keep the configured spelling (a `bugs` category stays `bugs`; never uppercase it):
   ```bash
-  python3 ~/.claude/skills/lib/aoconfig.py categories
+  python3 ${CLAUDE_PLUGIN_ROOT}/skills/lib/aoconfig.py categories
   ```
   If it isn't in that list, prompt with `AskUserQuestion` (offer the listed
   categories, or tell the user to add it in Settings / via the +New dialog).
@@ -52,7 +52,7 @@ slug() { echo "$1" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-
 if [ -n "$TICKET" ]; then FOLDER="$TICKET"; else FOLDER=$(slug "$NAME"); fi
 # Pass ROOT (the chosen space) only when set — it disambiguates a category that
 # exists under several spaces. Empty ROOT → aoconfig uses the category's own root.
-TARGET_DIR=$(python3 ~/.claude/skills/lib/aoconfig.py dir "$CATEGORY" "$FOLDER" ${ROOT:+"$ROOT"})
+TARGET_DIR=$(python3 ${CLAUDE_PLUGIN_ROOT}/skills/lib/aoconfig.py dir "$CATEGORY" "$FOLDER" ${ROOT:+"$ROOT"})
 NOTES_PATH="$TARGET_DIR/notes.md"
 ```
 
@@ -60,7 +60,7 @@ NOTES_PATH="$TARGET_DIR/notes.md"
 
 If `notes.md` already exists at `$NOTES_PATH`, abort:
 
-> Already exists at `$NOTES_PATH`. Use `/restart-session $FOLDER` to reopen it in this session.
+> Already exists at `$NOTES_PATH`. Use `/ao:restart-session $FOLDER` to reopen it in this session.
 
 Do NOT overwrite.
 
@@ -111,7 +111,7 @@ If empty, fall back to `SESSION_ID="unknown"`.
 
 ## Step 4.5 — Collision guard (NEVER hijack an active session)
 
-`SESSION_ID` is **this terminal's** session. `/start-session` binds the current terminal to the new ticket — so if this terminal is ALREADY an active session for *different* work, proceeding would silently re-point the id to the new ticket and **detach the existing session** from the active list (its `notes.md` survives on disk, but it vanishes from the dashboard / `/list-sessions` active view). This has bitten us more than once: a session started to continue *already-underway* work must become its OWN session, not cannibalize the current one.
+`SESSION_ID` is **this terminal's** session. `/ao:start-session` binds the current terminal to the new ticket — so if this terminal is ALREADY an active session for *different* work, proceeding would silently re-point the id to the new ticket and **detach the existing session** from the active list (its `notes.md` survives on disk, but it vanishes from the dashboard / `/list-sessions` active view). This has bitten us more than once: a session started to continue *already-underway* work must become its OWN session, not cannibalize the current one.
 
 ```bash
 EXISTING=$(python3 - "$SESSION_ID" "$NOTES_PATH" <<'PY'
@@ -130,8 +130,8 @@ PY
 
 - **`$EXISTING` empty** → fresh terminal (or the id already points at this same workspace): proceed normally through Steps 5–9.
 - **`$EXISTING` non-empty** → this terminal is the live session for `$EXISTING`. Do NOT silently proceed. Use `AskUserQuestion`:
-  - **New session in a fresh terminal (default, recommended)** — keep this terminal on its current session. Still create the new workspace + real notes/brief (Step 6 + 6.5) so it's ready, but write its frontmatter `session_id:` **empty** and `branch:` as `to fill` (the new terminal creates the real branch on open), and **SKIP Step 7 (register), Step 8 (git sync) and Step 9 (rename)** — do not touch `active-sessions.json` or the current terminal's git branch. Then tell the user to open a new terminal (dashboard **+New**, or `claude` in a shell) and run `/restart-session <FOLDER>` to bind it there. Both sessions stay intact and recoverable.
-  - **Re-bind this terminal (only if the current work is truly done)** — proceed normally through Steps 5–9; the current session detaches (its `notes.md` stays on disk, reopen later with `/restart-session`).
+  - **New session in a fresh terminal (default, recommended)** — keep this terminal on its current session. Still create the new workspace + real notes/brief (Step 6 + 6.5) so it's ready, but write its frontmatter `session_id:` **empty** and `branch:` as `to fill` (the new terminal creates the real branch on open), and **SKIP Step 7 (register), Step 8 (git sync) and Step 9 (rename)** — do not touch `active-sessions.json` or the current terminal's git branch. Then tell the user to open a new terminal (dashboard **+New**, or `claude` in a shell) and run `/ao:restart-session <FOLDER>` to bind it there. Both sessions stay intact and recoverable.
+  - **Re-bind this terminal (only if the current work is truly done)** — proceed normally through Steps 5–9; the current session detaches (its `notes.md` stays on disk, reopen later with `/ao:restart-session`).
 
 ## Step 5 — Resolve branch
 
@@ -194,7 +194,7 @@ started_at: <NOW>
 
 A new session starts with at most one PR and one ticket, so the template writes the plain
 `pr_link:` / `ticket:` keys. Should the work later span several (a task split across two
-PRs, a sub-task this session filed), `/save-session` and `/close-session` add the extras as
+PRs, a sub-task this session filed), `/ao:save-session` and `/ao:close-session` add the extras as
 `pr_links:` / `tickets:` lists alongside these primaries — do not pre-write empty list keys here.
 
 Write only the ticket passed as an argument. No `tickets:` list and no `ticket_states:` for
@@ -216,7 +216,7 @@ Use the Edit tool to replace the `<one-line why — FILL IN>` and the `- [ ] …
 
 ## Step 7 — Register in active-sessions.json
 
-> **Skip this step** if Step 4.5's collision guard fired and the user chose "New session in a fresh terminal" — the workspace stays unbound (empty `session_id`) until `/restart-session` opens it elsewhere.
+> **Skip this step** if Step 4.5's collision guard fired and the user chose "New session in a fresh terminal" — the workspace stays unbound (empty `session_id`) until `/ao:restart-session` opens it elsewhere.
 
 ```bash
 # Values go through argv, never spliced into the Python: a name like "fix l'import" must not break it.

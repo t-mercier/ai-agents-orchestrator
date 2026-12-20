@@ -1,34 +1,34 @@
 ---
 name: restart-session
 description: >-
-  Two modes. (1) No arg — wraps the current session via /close-session logic, verifies
+  Two modes. (1) No arg — wraps the current session via /ao:close-session logic, verifies
   notes.md was saved (persistence gate), then prints fresh-start options. (2) With
   <session-slug> — loads an existing notes.md into the CURRENT fresh session,
   checks out the branch from its frontmatter, registers this session in
-  active-sessions.json, and suggests a /rename. Trigger on "/restart-session",
-  "/restart-session <slug>", "resume <slug>", "reprendre la session".
+  active-sessions.json, and suggests a /rename. Trigger on "/ao:restart-session",
+  "/ao:restart-session <slug>", "resume <slug>", "reprendre la session".
 allowed-tools: Bash Read Write Edit AskUserQuestion
 argument-hint: "[session-slug]"
 ---
 
-# /restart-session — wrap or resume a session
+# /ao:restart-session — wrap or resume a session
 
 ## Step 0 — Mode check
 
 If plan mode is active (a `Plan mode is active` system reminder is present): stop and print:
 
 > ⚠️ Plan mode is active — this skill writes files and will be blocked.
-> Switch to auto mode, then re-run `/restart-session`.
+> Switch to auto mode, then re-run `/ao:restart-session`.
 
 Two flows depending on `$ARGUMENTS`:
-- **Empty** → wrap the current session (run `/close-session`), gate, print fresh-start steps.
+- **Empty** → wrap the current session (run `/ao:close-session`), gate, print fresh-start steps.
 - **Non-empty** → `$ARGUMENTS` is a past session's slug; load its notes.md here.
 
 ---
 
 ## Mode A: no arguments (wrap-and-prompt)
 
-Run the full `/close-session` skill steps (resolve session, summarise, update notes.md,
+Run the full `/ao:close-session` skill steps (resolve session, summarise, update notes.md,
 append Session history).
 
 ### Persistence gate
@@ -36,7 +36,7 @@ After the writes, re-read `$NOTES_PATH` and verify the new Session history line
 (today's date + this session's summary) and any added bullets are present. If not,
 do **not** print fresh-start instructions — print:
 
-> `notes.md` missing expected update — re-run `/restart-session` or save manually before clearing context.
+> `notes.md` missing expected update — re-run `/ao:restart-session` or save manually before clearing context.
 
 and stop.
 
@@ -50,7 +50,7 @@ Notes saved. Fresh start options:
 
 Option A — in-place (recommended):
   /clear
-  /restart-session <slug>
+  /ao:restart-session <slug>
 
 Option B — full shell restart:
   exit
@@ -68,11 +68,11 @@ Stop here for Mode A.
 
 ```bash
 SLUG="$ARGUMENTS"   # trim whitespace
-matches=$(python3 ~/.claude/skills/lib/aoconfig.py find "$SLUG")
+matches=$(python3 ${CLAUDE_PLUGIN_ROOT}/skills/lib/aoconfig.py find "$SLUG")
 count=$(printf '%s' "$matches" | grep -c .)
 ```
 
-- **0** → abort: "No notes.md found for slug `$SLUG`. Did you `/start-session` it?"
+- **0** → abort: "No notes.md found for slug `$SLUG`. Did you `/ao:start-session` it?"
 - **1** → `NOTES_PATH="$matches"`
 - **>1** → `AskUserQuestion` to pick (list full paths).
 
@@ -83,7 +83,7 @@ Read `$NOTES_PATH`. Parse frontmatter (`session_id`, `category`, `ticket`, `name
 Other models, Session history).
 
 When `## Other models` is present, other models are invited to this session: run the
-`guide` command it names (`python3 ~/.claude/skills/lib/ao_ask.py guide --session …`) and
+`guide` command it names (`python3 ${CLAUDE_PLUGIN_ROOT}/skills/lib/ao_ask.py guide --session …`) and
 follow it for the rest of the session. They read this session and advise; you decide.
 
 **Stop here** when the frontmatter has `agent:` set to anything other than `claude`, or
@@ -130,7 +130,7 @@ for f in sorted(glob.glob(os.path.expanduser('~/.claude/sessions/*.json')), key=
 terminal is ALREADY the active session for *different* work, registering would silently
 re-point the id and **detach that session** from the active list — its `notes.md` survives on
 disk, but it vanishes from the dashboard and from `/list-sessions`. Same guard as
-`/start-session` Step 4.5: a session you want to reopen deserves its own terminal rather than
+`/ao:start-session` Step 4.5: a session you want to reopen deserves its own terminal rather than
 cannibalizing the one you are in.
 
 ```bash
@@ -150,8 +150,8 @@ PY
 
 - **`$EXISTING` empty** → fresh terminal (or the id already points at this same workspace): proceed normally through Steps 4–7.
 - **`$EXISTING` non-empty** → this terminal is the live session for `$EXISTING`. Do NOT silently proceed. Use `AskUserQuestion`:
-  - **Reopen it in a fresh terminal (default, recommended)** — **stop here and write nothing**: skip Steps 4, 4.5, 5 and 6 entirely (no `active-sessions.json` write, no un-archive, no branch checkout, no rename). Tell the user to open a new terminal (dashboard **+New**, or `claude` in a shell) and run `/restart-session <FOLDER>` there. Both sessions stay intact and recoverable.
-  - **Re-bind this terminal (only if the current work is truly done)** — proceed normally through Steps 4–7; the session this terminal currently holds detaches (its `notes.md` stays on disk, reopen it later with `/restart-session`).
+  - **Reopen it in a fresh terminal (default, recommended)** — **stop here and write nothing**: skip Steps 4, 4.5, 5 and 6 entirely (no `active-sessions.json` write, no un-archive, no branch checkout, no rename). Tell the user to open a new terminal (dashboard **+New**, or `claude` in a shell) and run `/ao:restart-session <FOLDER>` there. Both sessions stay intact and recoverable.
+  - **Re-bind this terminal (only if the current work is truly done)** — proceed normally through Steps 4–7; the session this terminal currently holds detaches (its `notes.md` stays on disk, reopen it later with `/ao:restart-session`).
 
 ### Step 4 — Register in active-sessions.json
 
@@ -218,18 +218,18 @@ EOF
 ```
 
 No Session-history line is written here on purpose: a completed-looking entry would
-classify the session as **Closed** the moment it restarts. The next `/save-session`
-(in progress) or `/close-session` writes it with the right status.
+classify the session as **Closed** the moment it restarts. The next `/ao:save-session`
+(in progress) or `/ao:close-session` writes it with the right status.
 
 ### Step 4.5 — Un-archive (revive into the lifecycle)
 
 If this session was previously archived, its `## Session history` has an `ARCHIVED`
 line — which makes the dashboard keep classifying it as Archived even after you
 close it again. Restarting revives the session, so strip that marker now; the next
-`/close-session` then files it under Closed (normal lifecycle). Idempotent — does nothing
+`/ao:close-session` then files it under Closed (normal lifecycle). Idempotent — does nothing
 if the session wasn't archived.
 
-The genuine `/archive-session` marker is a Session-history bullet of the exact form
+The genuine `/ao:archive-session` marker is a Session-history bullet of the exact form
 `- <YYYY-MM-DD HH:MM> | ARCHIVED | …` — i.e. a pipe-delimited line whose second
 field is exactly `ARCHIVED`. ONLY strip those. Do NOT match on the substring
 "ARCHIVED" anywhere in a line: many legitimate Decisions/Files bullets mention the

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """UserPromptSubmit hook: hand the model the checkpoint advice the Stop hook left for it.
 
-ao_autosave advises a /save-session at 75% of context and after 30 minutes without a
+ao_autosave advises a /ao:save-session at 75% of context and after 30 minutes without a
 checkpoint. From a Stop hook that advice can only be a systemMessage, which Claude Code
 shows to the user and never to the model, so the model never acted on it. ao_autosave
 therefore also stores it; this hook injects it, once, as context for the next prompt.

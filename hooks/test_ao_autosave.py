@@ -168,7 +168,7 @@ class TestMain(unittest.TestCase):
         # A Stop hook's systemMessage is shown to the user only. The advice is also stored,
         # so ao_checkpoint_relay can hand it to the model with the next prompt.
         self.assertIn("systemMessage", self.turn(76))
-        self.assertIn("/save-session", self.stored().get("pending", ""))
+        self.assertIn("/ao:save-session", self.stored().get("pending", ""))
         # A block reaches the model on its own: nothing to relay.
         self.turn(91)
         self.assertNotIn("pending", self.stored())

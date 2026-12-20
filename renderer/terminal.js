@@ -341,12 +341,12 @@ function killTerminal(sid) {
 }
 
 // "Close session ✕": close the session WITH an AI wrap-up, then end it. Injects
-// /close-session into the live pty so claude writes the full summary to notes.md, polls
+// /ao:close-session into the live pty so claude writes the full summary to notes.md, polls
 // until that close is recorded, then kills the pty → the session lands in Closed (not
 // stale). Wired only to the explicit "Close session ✕" button — switch / ⌨ toggle / drawer
 // close merely hide (pty stays alive). Falls back to a plain kill for an unmanaged session
 // (no notes.md), and offers "end anyway" if the wrap-up never lands (e.g. plan mode).
-// Guarantee the session lands in Closed: if /close-session didn't write a fresh wrap-up
+// Guarantee the session lands in Closed: if /ao:close-session didn't write a fresh wrap-up
 // (nothing new to summarise, or plan mode), stamp a close marker directly, then kill the
 // pty. So End ALWAYS → Closed, never stale.
 async function endNow(sid, notesPath, msg, since) {
@@ -371,7 +371,7 @@ function closeTerminalPane() {
   if (ending.has(sid)) { const began = ending.get(sid); ending.delete(sid); endNow(sid, notesPath, '[ending now — closing without a summary]', began); return }
   // Unmanaged session (no notes.md): nothing to wrap up — just kill.
   if (!notesPath || !window.api.notesClosedSince) { killTerminal(sid); return }
-  // Codex and Copilot do not run /close-session yet: stamp the close and end the terminal.
+  // Codex and Copilot do not run /ao:close-session yet: stamp the close and end the terminal.
   const shown = terminals.get(sid)
   const isAgent = (shown && shown.agent && shown.agent !== 'claude') || (window.agentFor && window.agentFor(sid, notesPath))
   if (isAgent) return endNow(sid, notesPath, '[closed from the dashboard — no summary for this agent yet]')
@@ -379,10 +379,10 @@ function closeTerminalPane() {
   const since = Date.now()
   ending.set(sid, since)
   const entry = terminals.get(sid)
-  if (entry) entry.term.write('\r\n\x1b[2m[ending — writing wrap-up via /close-session… closes once it is saved]\x1b[0m\r\n')
+  if (entry) entry.term.write('\r\n\x1b[2m[ending — writing wrap-up via /ao:close-session… closes once it is saved]\x1b[0m\r\n')
   // Submit with a carriage return (\r = Enter). A \n is a line feed → claude's TUI inserts
   // a newline in the input instead of submitting, so the command would just sit there.
-  window.api.ptyInput(sid, '/close-session\r')
+  window.api.ptyInput(sid, '/ao:close-session\r')
 
   const POLL = 2000, TIMEOUT = 75000
   let waited = 0
@@ -392,7 +392,7 @@ function closeTerminalPane() {
     let closed = false
     try { closed = await window.api.notesClosedSince(notesPath, since) } catch (_) { /* keep polling */ }
     if (closed) {
-      // /close-session wrote a fresh wrap-up → already Closed, just kill.
+      // /ao:close-session wrote a fresh wrap-up → already Closed, just kill.
       clearInterval(iv); ending.delete(sid); killTerminal(sid)
     } else if (waited >= TIMEOUT) {
       // No fresh wrap-up (nothing new / plan mode): stamp a direct close → still Closed.
@@ -440,7 +440,7 @@ window.openTerminalPane = openTerminalPane
 window.terminalKeyForNotes = terminalKeyForNotes
 window.hideTerminalPane = hideTerminalPane
 window.closeTerminalPane = closeTerminalPane
-// "Pause" toolbar button — kill the CURRENTLY SHOWN terminal directly, no /close-session
+// "Pause" toolbar button — kill the CURRENTLY SHOWN terminal directly, no /ao:close-session
 // injection, no close marker. Mirrors the list/card Pause action but from inside the
 // terminal itself. The session goes idle and stays in Running for a later Resume.
 window.pauseActiveTerminal = () => {
@@ -454,7 +454,7 @@ window.hasLiveTerminal = hasLiveTerminal
 document.querySelectorAll('.terminal-pause-btn').forEach(b => b.addEventListener('click', () => window.pauseActiveTerminal()))
 document.querySelectorAll('.terminal-close-btn').forEach(b => b.addEventListener('click', () => window.closeTerminalPane()))
 // "Pause" (list/card action, no wrap-up): kill a session's live embedded terminal by its
-// Map key WITHOUT any /close-session injection — the session just goes idle (dead pid),
+// Map key WITHOUT any /ao:close-session injection — the session just goes idle (dead pid),
 // stays in Running. Handles both the visible pane (hides it) and a backgrounded one.
 window.killTerminal = killTerminal
 window.fitActiveTerminal = fitActiveTerminal

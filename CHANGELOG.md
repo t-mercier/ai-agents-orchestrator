@@ -9,11 +9,30 @@ and this project aims to follow [Semantic Versioning](https://semver.org/).
 > section to the version + date and start a fresh **[Unreleased]** above it.
 
 ## [Unreleased]
+
+## [0.30.0] - 2026-12-20
 ### Changed
+- **The app's commands no longer install into `~/.claude`.** They ship as a Claude Code
+  plugin that loads only in the sessions the app starts, and they are now named
+  `/ao:start-session`, `/ao:close-session` and so on. A session started from a plain
+  terminal does not see them, and a skill of yours can no longer be replaced by one of the
+  app's. Update a habit or a `CLAUDE.md` that names `/start-session`: it is
+  `/ao:start-session` now. See ADR-017.
+- **The first launch cleans up what earlier versions installed.** Unedited copies of the
+  app's skills in `~/.claude/skills/` are removed, edited ones move to
+  `~/.claude/skills/.ao-archive/<date>/`, and a notice lists what moved. `~/.claude/skills/lib/`
+  and any folder the app cannot prove is its own stay. A hook script you wired in
+  `~/.claude/settings.json` keeps running and is kept current; the app never edits that file.
+- **First-run setup's last step is now "Commands"**: it explains where the commands live and
+  sets the model. Its hook-wiring screen is gone, since every session the app starts already
+  runs the hooks.
 - **A fresh install starts with one space and one category.** The default config now has
   a single `Sessions` space at `~/sessions` with one `GENERAL` category, instead of the
   `Work` and `Perso` spaces and six categories. You add your own in Settings or during
   first-run setup.
+### Removed
+- `scripts/install.sh`, the Settings button that installed the skills, the launch sync, and
+  the notice offering to update the skills from a clone.
 
 ## [0.29.2] - 2026-12-17
 ### Changed

@@ -1,30 +1,30 @@
 ---
 name: wrap-session
 description: >-
-  Wrap up a session UNATTENDED — the headless twin of /close-session, run by the
+  Wrap up a session UNATTENDED — the headless twin of /ao:close-session, run by the
   dashboard's Close button. Summarises the conversation into the notes.md it is given,
   refreshes the PR / ticket frontmatter, and stamps the Session history entry that marks
   the session Closed. Asks nothing, distils nothing, proposes nothing. Trigger on
-  "/wrap-session <notes_path> <session_id>".
+  "/ao:wrap-session <notes_path> <session_id>".
 allowed-tools: Bash Read Edit
 argument-hint: "<notes_path> <session_id>"
 ---
 
-# /wrap-session — wrap up, and only that
+# /ao:wrap-session — wrap up, and only that
 
-`/close-session` run without a human in front of it. It exists because the dashboard's
+`/ao:close-session` run without a human in front of it. It exists because the dashboard's
 **Close** button wraps a stale session without opening a terminal: the app resumes the
 session with `--print`, which means **nothing can answer a question**. So this skill asks
-none, and does only what a wrap-up strictly is — steps 1 to 6 of `/close-session`.
+none, and does only what a wrap-up strictly is — steps 1 to 6 of `/ao:close-session`.
 
 Deliberately NOT here: the knowledge-notes distil and the skill proposal. Those are
-judgement calls that deserve a human, and they stay in `/close-session`, which you run
+judgement calls that deserve a human, and they stay in `/ao:close-session`, which you run
 yourself.
 
 ## Arguments (both required)
 
 ```
-/wrap-session <notes_path> <session_id>
+/ao:wrap-session <notes_path> <session_id>
 ```
 
 **Take both from the arguments. Never resolve them yourself.** `--resume` runs the
@@ -85,7 +85,7 @@ same ticket is exactly what used to land in the user's session. Pass every candi
 already listed through one call; it prints those to keep:
 
 ```bash
-python3 ~/.claude/skills/lib/pr_mine.py keep <url> <url> ...
+python3 ${CLAUDE_PLUGIN_ROOT}/skills/lib/pr_mine.py keep <url> <url> ...
 ```
 
 "The user" is every account `gh` is logged in with. A PR no account can read is dropped.

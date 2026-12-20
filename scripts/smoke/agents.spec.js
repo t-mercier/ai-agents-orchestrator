@@ -75,7 +75,7 @@ test('+New offers the installed agents and says why Copilot is not one of them',
   // The agent goes with the spawn: the notes at that path may belong to another session.
   const spawn = await page.evaluate(() => window.__CALLS__.find(c => c.cmd === 'pty_spawn'))
   expect(spawn.args.agent).toBe('codex')
-  // Closing it before the poll has seen it must not type /close-session into Codex.
+  // Closing it before the poll has seen it must not type /ao:close-session into Codex.
   await page.evaluate(() => window.closeTerminalPane())
   await expect.poll(() => page.evaluate(() => window.__CALLS__.map(c => c.cmd))).toContain('close_session')
   expect(await page.evaluate(() => window.__CALLS__.some(c => c.cmd === 'pty_input' && /close-session/.test(c.args.data)))).toBe(false)

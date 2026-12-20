@@ -70,7 +70,11 @@ pub(crate) fn from_notes(content: &str) -> Result<Vec<Invitee>, ()> {
 
 /// The command a session's agent runs to learn how to consult its invitees.
 pub(crate) fn guide_command(notes_path: &str) -> String {
-    format!("python3 ~/.claude/skills/lib/ao_ask.py guide --session {}", crate::pty::shell_quote(notes_path))
+    format!(
+        "python3 {} guide --session {}",
+        crate::pty::shell_quote(&crate::plugin::lib_dir().join("ao_ask.py").to_string_lossy()),
+        crate::pty::shell_quote(notes_path),
+    )
 }
 
 /// `content` with the `advisors:` frontmatter line and the `## Other models` section set to
@@ -296,7 +300,7 @@ pub(crate) fn advisors_set(notes_path: String, advisors: Vec<Invitee>) -> Result
         return Err("this notes.md has no frontmatter to record the invited models in".into());
     }
     if !advisors.is_empty() {
-        crate::skills::ensure_lib()?;
+        crate::plugin::ensure()?;
     }
     crate::atomic_write(&path, &written)
 }
@@ -345,7 +349,7 @@ mod tests {
         assert_eq!(from_notes(&out).unwrap().len(), 2);
         let sec = out.find("## Other models").unwrap();
         assert!(sec < out.find("## Session history").unwrap(), "{out}");
-        assert!(out.contains("ao_ask.py guide --session '/n/notes.md'"));
+        assert!(out.contains("ao_ask.py' guide --session '/n/notes.md'"));
         // Rewriting keeps one section and one line.
         let again = notes_with(&out, &[inv("gpt", "codex", "")], "/n/notes.md");
         assert_eq!(again.matches("## Other models").count(), 1);

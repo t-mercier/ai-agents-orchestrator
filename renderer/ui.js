@@ -262,8 +262,8 @@ function pinBtn(s) {
 
 // Lifecycle granularity: Running/Stale → Close → Closed → Archive → Archived.
 // Close button — only on STALE sessions (in the Running tab: terminal gone, never
-// /close-session'd). Click → confirm → a real wrap-up (wrap_session resumes the session
-// headless so /wrap-session can summarise it), falling back to the plain close marker.
+// /ao:close-session'd). Click → confirm → a real wrap-up (wrap_session resumes the session
+// headless so /ao:wrap-session can summarise it), falling back to the plain close marker.
 // Only stale: a session with a live terminal must close through its own "Close session ✕",
 // since resuming a running conversation forks it.
 // The data- payload the close handler reads, shared by the list card's hover icon and the
@@ -409,7 +409,7 @@ function ageBadge(s) {
 }
 
 function renderListCard(s, selectedKey, changed) {
-  // Session summary (from /save-session or /close-session), hidden when there's none.
+  // Session summary (from /ao:save-session or /ao:close-session), hidden when there's none.
   // Full text — CSS (ellipsis) clips to the panel width, so widening the panel reveals more.
   const preview = escapeHtml(s.lastSummary || '')
   const next = firstNextStep(s.nextSteps)
@@ -1268,7 +1268,7 @@ function renderDetailPanel(s, tab = 'running') {
   // Edit is the fallback, not a second door: the ticket and PR pickers each end in
   // "Add / edit…", so the button only earns its place when NEITHER picker exists —
   // a session with nothing attached, which is exactly when you need to attach the first
-  // one (a PR opened mid-session lands in notes.md only at the next /save-session).
+  // one (a PR opened mid-session lands in notes.md only at the next /ao:save-session).
   const hasPickers = !!(prPill(s) || ticketPill(s))
   const editBtn = (s.notesPath && !hasPickers)
     ? `<button class="act" data-edit-refs="${escapeHtml(s.notesPath)}" aria-label="Attach a PR or ticket" data-tip="Attach a PR or ticket">${svgIcon('<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>')}</button>`
@@ -1294,8 +1294,8 @@ function renderDetailPanel(s, tab = 'running') {
 
   const goalSection = s.goal ? detailSection('Goal', `<div class="detail-goal">${escapeHtml(s.goal)}</div>`) : ''
 
-  // "Summary" = the latest Session-history summary (written by /save-session or
-  // /close-session), for running and historical alike. Raw transcript output is no longer
+  // "Summary" = the latest Session-history summary (written by /ao:save-session or
+  // /ao:close-session), for running and historical alike. Raw transcript output is no longer
   // shown; hidden entirely when there's no summary yet.
   const activitySection = s.lastSummary
     ? detailSection('Summary', `<div class="detail-activity">${escapeHtml(s.lastSummary)}</div>`)
@@ -1422,7 +1422,7 @@ async function runPinnedSkill(btn) {
     // The pane may be backgrounded; the pty takes the line either way, so say where it went
     // rather than yanking the view around behind the user.
     window.api.ptyInput(pinTerminalKey(s), d.input)
-    if (window.showBanner) window.showBanner(`/${L.clean(name)} sent to ${s.name || 'the session'}'s terminal.`)
+    if (window.showBanner) window.showBanner(`${L.slash(L.clean(name))} sent to ${s.name || 'the session'}'s terminal.`)
     return
   }
   if (btn.classList.contains('busy')) return          // a second click must not fire it twice
@@ -1430,9 +1430,9 @@ async function runPinnedSkill(btn) {
   const cwd = (s && s.cwd) || ''
   try {
     const res = await window.api.runSkill(L.clean(name), cwd, d.resume)
-    if (window.showBanner) window.showBanner(`/${L.clean(name)} — ${(res && res.summary) || 'done'}`)
+    if (window.showBanner) window.showBanner(`${L.slash(L.clean(name))} — ${(res && res.summary) || 'done'}`)
   } catch (err) {
-    if (window.showBanner) window.showBanner(`/${L.clean(name)} failed: ${err}`)
+    if (window.showBanner) window.showBanner(`${L.slash(L.clean(name))} failed: ${err}`)
   } finally {
     btn.classList.remove('busy')
   }
@@ -2164,7 +2164,7 @@ function syncSession({ notes, cwd, known }, el) {
 }
 
 // Close (stale → Closed). With a resumable session id, wrap_session resumes it headless
-// so /wrap-session writes a real summary — that takes a while, hence the spinner.
+// so /ao:wrap-session writes a real summary — that takes a while, hence the spinner.
 // Without one (transcript gone), only the plain marker is possible.
 function closeSessionFlow({ notes, name, sid, cwd, agent }) {
   name = name || 'this session'

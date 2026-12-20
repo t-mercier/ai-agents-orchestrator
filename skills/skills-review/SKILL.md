@@ -4,22 +4,22 @@ description: >-
   Review staged skill proposals from ~/.claude/skills-pending/ — list them, show the full
   content or a real diff, then approve (promote into ~/.claude/skills/) or reject. The path
   for proposals nobody was present to answer; a proposal made in a live session is settled
-  there and then by /skill-propose Step 3c. Also reports when the learning loop last
-  produced anything, so a silently dead loop is visible. Trigger on "/skills-review",
-  "review pending skills", "revois les skills proposées", "/skills-review approve <name>".
+  there and then by /ao:skill-propose Step 3c. Also reports when the learning loop last
+  produced anything, so a silently dead loop is visible. Trigger on "/ao:skills-review",
+  "review pending skills", "revois les skills proposées", "/ao:skills-review approve <name>".
 allowed-tools: Bash Read Write Edit AskUserQuestion
 argument-hint: "[list | show <name> | approve <name> | reject <name>]"
 ---
 
-# /skills-review — the approval gate for what was staged
+# /ao:skills-review — the approval gate for what was staged
 
 Nothing in `~/.claude/skills-pending/` affects a session. This skill promotes it, and it
 always shows the user what they are approving first.
 
 **What reaches here.** Proposals made when nobody could answer — a headless
-`/wrap-session`, a background run — plus anything a live session offered and did not get a
+`/ao:wrap-session`, a background run — plus anything a live session offered and did not get a
 clear yes for. A proposal raised in front of the user is applied in the conversation
-instead (`/skill-propose` Step 3c): they see the verbatim change or the scope card, say go,
+instead (`/ao:skill-propose` Step 3c): they see the verbatim change or the scope card, say go,
 and it lands. Deferring that one would mean reading a diff next week with no memory of why
 it was written, which is worse review rather than safer review. Approval never disappears;
 only the waiting does.
@@ -27,7 +27,7 @@ only the waiting does.
 Parse `$ARGUMENTS`: no args or `list` → Step 1. `show|diff <name>` → Step 2.
 `approve <name>` → Step 3. `reject <name>` → Step 4.
 Three proposal kinds exist: a new skill (a directory), a `*.patch.md`, and a
-`*.archive.md` staged by `/skills-curate`.
+`*.archive.md` staged by `/ao:skills-curate`.
 
 ## Step 1 — List what is pending
 
@@ -98,27 +98,13 @@ An empty log next to skills that were clearly patched means the patches predate 
 install overwrote them. Both are worth saying out loud rather than reporting "nothing pending".
 
 If nothing has been proposed **or** approved in the last ~3 weeks of active work, say so
-plainly and run both checks below — a loop that never fires almost always fails at one of
-them, and neither is visible from the outside.
+plainly and run the check below: a loop that never fires most often has its gate off, and
+that is not visible from the outside.
 
 ```bash
-# 1. Is the gate on at all?
-python3 ~/.claude/skills/lib/aoconfig.py flag skillProposals    # must print: on
-
-# 2. Do the INSTALLED session skills actually carry the proposal step? An installer run
-#    without --force keeps an existing skill untouched, so a repo pull delivers the new
-#    skills and the libs but leaves close-session/save-session on their old copy — the
-#    flag then reads `on` while nothing can ever fire.
-for s in close-session save-session; do
-  grep -q skillProposals ~/.claude/skills/$s/SKILL.md 2>/dev/null \
-    || echo "MISSING: /$s has no proposal step — its installed copy predates this feature"
-done
+# Is the gate on at all?
+python3 ${CLAUDE_PLUGIN_ROOT}/skills/lib/aoconfig.py flag skillProposals    # must print: on
 ```
-
-If check 2 reports anything, the fix is a force install:
-`bash scripts/install.sh --force`, or **Settings → Session skills → Install / update**.
-Say so explicitly rather than reporting "nothing pending" — the two look identical to the
-user and mean completely different things.
 
 ## Step 2 — Show it
 
@@ -130,7 +116,7 @@ absolute paths, anything resembling a credential.
 the anchor check and the diff, so what is displayed is exactly what approval would write:
 
 ```bash
-python3 ~/.claude/skills/lib/patch_apply.py diff ~/.claude/skills-pending/<name>.patch.md
+python3 ${CLAUDE_PLUGIN_ROOT}/skills/lib/patch_apply.py diff ~/.claude/skills-pending/<name>.patch.md
 ```
 
 If an `old_string` no longer matches (the target changed since the proposal), STOP and
@@ -154,7 +140,7 @@ mv "$SRC" "$DST"
 Keep the `origin: agent-proposed` / `source_session:` / `version:` frontmatter — that
 provenance is what lets you tell later what you wrote yourself and what was proposed.
 
-**Archive** (staged by `/skills-curate`): move the directory aside — never delete it.
+**Archive** (staged by `/ao:skills-curate`): move the directory aside — never delete it.
 
 ```bash
 NAME=<name>
@@ -179,15 +165,15 @@ LOG=~/.claude/skills-applied.log
 PATCH=~/.claude/skills-pending/<name>.patch.md
 # Capture the diff BEFORE applying. Afterwards the anchors no longer match and
 # `patch_apply.py diff` refuses, so there would be nothing left to record.
-DIFF=$(python3 ~/.claude/skills/lib/patch_apply.py diff "$PATCH")
-python3 ~/.claude/skills/lib/patch_apply.py apply "$PATCH"
+DIFF=$(python3 ${CLAUDE_PLUGIN_ROOT}/skills/lib/patch_apply.py diff "$PATCH")
+python3 ${CLAUDE_PLUGIN_ROOT}/skills/lib/patch_apply.py apply "$PATCH"
 { printf '=== %s  patch  %s\n' "$(date +'%Y-%m-%d %H:%M')" "<name>"; echo "$DIFF"; echo; } >> "$LOG"
 rm -f "$PATCH"
 ```
 
 `~/.claude/skills-applied.log` is append-only and is the ONLY record that a change was ever
 applied — approval deletes the proposal, and the target file carries no marker. It holds
-both this step's patches and the ones `/skill-propose` applies directly in a live session. Its job is
+both this step's patches and the ones `/ao:skill-propose` applies directly in a live session. Its job is
 recovery: an installer run, a plugin update or an app reinstall overwrites a bundled skill
 with the upstream copy and silently drops the patch, and without this log there is no way
 to know what was lost, let alone replay it. Never rewrite or prune it.
