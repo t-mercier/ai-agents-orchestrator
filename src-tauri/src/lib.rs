@@ -1635,7 +1635,10 @@ pub fn run() {
         .run(|app_handle, event| {
             // On app exit, kill embedded ptys so their `claude` children don't orphan
             // (which would keep the session "running" with no terminal after reopen).
-            if let tauri::RunEvent::ExitRequested { .. } = event {
+            // Both events: on macOS, Cmd+Q and an update's relaunch can end the app with
+            // `Exit` alone, and a session left alive then refused its next Resume.
+            // kill_all empties the map, so a second call does nothing.
+            if matches!(event, tauri::RunEvent::ExitRequested { .. } | tauri::RunEvent::Exit) {
                 app_handle.state::<pty::PtyManager>().kill_all();
             }
         });
