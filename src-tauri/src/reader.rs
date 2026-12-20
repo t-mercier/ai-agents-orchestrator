@@ -1286,7 +1286,7 @@ pub(crate) fn latest_resumable_sid(notes_path: &str, active: &Value) -> Option<S
 /// from a transcript, so it does not pull the whole cached record for a yes/no.
 /// Locate `~/.claude/projects/*/<sid>.jsonl`. Same scan `read_transcript` does, lifted so
 /// the preview can reach a transcript without folding the whole file into a `Transcript`.
-fn transcript_path(sid: &str) -> Option<std::path::PathBuf> {
+pub(crate) fn transcript_path(sid: &str) -> Option<std::path::PathBuf> {
     if !is_valid_session_id(sid) {
         return None;
     }

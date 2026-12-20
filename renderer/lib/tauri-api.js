@@ -243,5 +243,6 @@
     // ── Usage status bar (Claude Code statusline cache) ──
     // Fetches ~/.claude/statusline-cache.json; returns the parsed object or null (cache absent/unreadable).
     getUsage: (sessionId) => invoke('get_usage', { sessionId }).catch(() => null),
+    getSpend: (sessionId) => invoke('get_spend', { sessionId }).catch(() => null),
   }
 })()

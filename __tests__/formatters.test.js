@@ -113,3 +113,25 @@ describe('firstNextStep — the card cue is the next ACTION', () => {
     expect(firstNextStep(undefined)).toBe('')
   })
 })
+
+describe('formatTokens', () => {
+  it('keeps small counts exact', () => expect(F.formatTokens(950)).toBe('950'))
+  it('rounds thousands', () => expect(F.formatTokens(245300)).toBe('245k'))
+  it('shows millions with one decimal', () => {
+    expect(F.formatTokens(1240000)).toBe('1.2M')
+    expect(F.formatTokens(2000000)).toBe('2M')
+  })
+  it('returns nothing for a missing value', () => expect(F.formatTokens(undefined)).toBe(''))
+})
+
+describe('formatUsd', () => {
+  it('shows cents below $100', () => expect(F.formatUsd(0.4)).toBe('$0.40'))
+  it('shows whole dollars from $100', () => expect(F.formatUsd(123.6)).toBe('$124'))
+  it('returns nothing for a missing value', () => expect(F.formatUsd(null)).toBe(''))
+})
+
+describe('contextLevel', () => {
+  it('is green under 150k', () => expect(F.contextLevel(149999)).toBe('idle'))
+  it('is orange under 300k', () => expect(F.contextLevel(150000)).toBe('busy'))
+  it('is red from 300k', () => expect(F.contextLevel(300000)).toBe('waiting'))
+})
