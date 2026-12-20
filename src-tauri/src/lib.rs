@@ -403,8 +403,8 @@ fn start_session(
     agent: Option<String>,
     // A model for this session alone (Claude only); empty/absent = follow `claudeModel`.
     model: Option<String>,
-    // Eco mode for this session; absent = the global `ecoMode`. Claude only; stored in the
-    // notes (`eco_mode:`), not acted on yet.
+    // Eco mode for this session; absent = the global `ecoMode`. Claude only; recorded in
+    // the notes (`eco_mode:`) so Resume and Restart keep it. On, subagents run on Sonnet.
     eco: Option<bool>,
 ) -> Result<serde_json::Value, String> {
     let agent = agents::AgentId::parse(agent.as_deref())?;
@@ -498,7 +498,8 @@ fn start_session(
     // The skill records the model in notes.md so Restart and Resume reuse it.
     let session_model = session_model_of(model.as_deref())?;
     prompt.push_str(&model_arg(session_model));
-    prompt.push_str(eco_arg(eco.unwrap_or_else(|| config::eco_mode(&cfg))));
+    let eco_on = eco.unwrap_or_else(|| config::eco_mode(&cfg));
+    prompt.push_str(eco_arg(eco_on));
     let model_flag = pty::model_flag_for(session_model);
     // Start NEW sessions in auto mode. /ao:start-session must WRITE notes.md + register the
     // session in active-sessions.json — plan mode BLOCKS that (the skill aborts at its
@@ -508,7 +509,8 @@ fn start_session(
     // literal, no quoting needed.
     let settings_arg = launch_args();
     let claude = format!(
-        "claude{} --permission-mode auto{} {}",
+        "{}claude{} --permission-mode auto{} {}",
+        pty::eco_env_prefix(eco_on),
         model_flag,
         settings_arg,
         pty::shell_quote(&prompt),

@@ -62,6 +62,35 @@ pub fn model_of_notes(path: Option<&std::path::Path>) -> Option<String> {
     path.and_then(|p| std::fs::read_to_string(p).ok()).and_then(|c| notes_model(&c))
 }
 
+/// The variables that put an Eco session's subagents on Sonnet, as a prefix for the
+/// `claude` command line, or nothing when Eco is off. FORCE is required: without it, a
+/// model Claude names when it starts a subagent, or a `model:` in the agent's definition,
+/// wins over CLAUDE_CODE_SUBAGENT_MODEL. The session's own model is left alone.
+pub fn eco_env_prefix(on: bool) -> &'static str {
+    if on {
+        "CLAUDE_CODE_SUBAGENT_MODEL=sonnet CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1 "
+    } else {
+        ""
+    }
+}
+
+/// Eco mode for a Resume or Restart: the session's own `eco_mode:` wins, else the global
+/// `ecoMode`. Anything but `true`/`false` in the notes counts as absent.
+fn eco_with(cfg: &serde_json::Value, notes: Option<&str>) -> bool {
+    let recorded = notes.and_then(|c| crate::reader::parse_frontmatter(c).get("eco_mode").cloned());
+    match recorded.as_deref().map(str::trim) {
+        Some("true") => true,
+        Some("false") => false,
+        _ => crate::config::eco_mode(cfg),
+    }
+}
+
+/// Eco mode of the session whose notes.md is at `path`, falling back to the global setting.
+pub fn eco_of_notes(path: Option<&std::path::Path>) -> bool {
+    let notes = path.and_then(|p| std::fs::read_to_string(p).ok());
+    eco_with(&crate::config::load(), notes.as_deref())
+}
+
 struct Session {
     master: Box<dyn MasterPty + Send>,
     writer: SharedWriter,
@@ -261,8 +290,9 @@ pub fn pty_spawn(
     let (agent, agent_notes) = resolve_agent(agent.as_deref(), notes_path.as_deref(), crate::notes_md_under_root)?;
     // The session's own model (notes.md `model:`) for a Claude Resume or Restart, read from
     // the notes path the renderer sends with both.
-    let session_model =
-        model_of_notes(notes_path.as_deref().and_then(|n| crate::notes_md_under_root(n).ok()).as_deref());
+    let own_notes = notes_path.as_deref().and_then(|n| crate::notes_md_under_root(n).ok());
+    let session_model = model_of_notes(own_notes.as_deref());
+    let eco = eco_env_prefix(eco_of_notes(own_notes.as_deref()));
     let mut sessions = state.sessions.lock().unwrap();
     if let Some(existing) = sessions.get_mut(&session_id) {
         // A pty whose child already exited (user typed `exit`, or claude quit) still has
@@ -327,8 +357,9 @@ pub fn pty_spawn(
         // +New / Import.
         let settings_arg = crate::launch_args();
         format!(
-            "cd {} && claude --resume {}{} --permission-mode auto{}",
+            "cd {} && {}claude --resume {}{} --permission-mode auto{}",
             shell_quote(&cwd),
+            eco,
             shell_quote(&crate::resume_target(&session_id)),
             model_flag_for(session_model.as_deref()),
             settings_arg,
@@ -338,8 +369,9 @@ pub fn pty_spawn(
         // skill (which writes + re-registers) and a later /ao:close-session aren't blocked.
         let settings_arg = crate::launch_args();
         format!(
-            "cd {} && claude{} --permission-mode auto{} {}",
+            "cd {} && {}claude{} --permission-mode auto{} {}",
             shell_quote(&cwd),
+            eco,
             model_flag_for(session_model.as_deref()),
             settings_arg,
             shell_quote(&format!("/ao:restart-session {restart_slug}")),
@@ -479,6 +511,27 @@ pub fn pty_kill(state: tauri::State<PtyManager>, session_id: String) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn eco_forces_sonnet_on_subagents_and_off_adds_nothing() {
+        assert_eq!(
+            super::eco_env_prefix(true),
+            "CLAUDE_CODE_SUBAGENT_MODEL=sonnet CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1 "
+        );
+        assert_eq!(super::eco_env_prefix(false), "");
+    }
+
+    #[test]
+    fn a_session_eco_choice_wins_over_the_global_setting() {
+        let on = serde_json::json!({ "ecoMode": true });
+        let off = serde_json::json!({ "ecoMode": false });
+        let notes = |v: &str| format!("---\nname: x\neco_mode: {v}\n---\n# x\n");
+        assert!(super::eco_with(&off, Some(&notes("true"))));
+        assert!(!super::eco_with(&on, Some(&notes("false"))));
+        assert!(super::eco_with(&on, Some("---\nname: x\n---\n")), "absent: the global setting");
+        assert!(!super::eco_with(&off, None), "no notes: the global setting");
+        assert!(super::eco_with(&on, Some(&notes("yes"))), "not a boolean: the global setting");
+    }
+
     use super::resolve_agent;
 
     // A session whose notes can no longer be confirmed (its space was moved) must never be

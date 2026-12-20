@@ -103,7 +103,7 @@
 
       <!-- Eco mode for this session: defaults to the Settings value, greyed for non-Claude
            agents. Filled and toggled in app.js. -->
-      <label class="modal-field inline-field" id="ns-eco-field" hidden title="Eco mode: your session keeps the model you chose, and hands routine steps like pushing, opening a PR or searching the code to cheaper models. Your usage lasts longer.">
+      <label class="modal-field inline-field" id="ns-eco-field" title="Eco mode: your session keeps the model you chose, and the subagents it starts run on Sonnet. Your usage lasts longer.">
         <span>Eco mode</span>
         <input id="ns-eco" type="checkbox">
       </label>
@@ -367,13 +367,12 @@
                 <select id="set-model"></select>
               </label>
               <p class="modal-hint agent-status" id="set-claude-status"></p>
-              <!-- Eco mode stays hidden until something reads it: today the setting is only
-                   stored, so showing it would promise savings nobody gets. -->
-              <label class="modal-field inline-field" hidden>
+              <!-- Default Eco mode for new sessions; New session can change it per session. -->
+              <label class="modal-field inline-field">
                 <span>Eco mode</span>
                 <input id="set-eco" type="checkbox">
               </label>
-              <p class="modal-hint" hidden>Eco mode: your session keeps the model you chose, and hands routine steps like pushing, opening a PR or searching the code to cheaper models. Your usage lasts longer.</p>
+              <p class="modal-hint">Eco mode: your session keeps the model you chose, and the subagents it starts run on Sonnet. Your usage lasts longer.</p>
               <label class="modal-field inline-field">
                 <span>Codex</span>
                 <select id="set-codex-model-pick"></select>
