@@ -10,6 +10,13 @@ and this project aims to follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.32.0] - 2026-12-20
+### Added
+- **Eco mode.** Turn it on in Settings for every new session, or per session in New
+  session. Your session keeps the model you chose, and the subagents it starts run on
+  Sonnet, even when Claude asks for a bigger model. The choice is saved in the session's
+  notes and used again on Restart and Resume.
+
 ## [0.31.0] - 2026-12-20
 ### Added
 - **Restart at any time.** Running, paused and closed sessions now offer Restart, in the
