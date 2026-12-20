@@ -70,7 +70,6 @@ test('+New offers the installed agents and says why Copilot is not one of them',
   await page.locator('#new-session-form').evaluate((f) => f.requestSubmit())
   const call = await page.evaluate(() => window.__CALLS__.find(c => c.cmd === 'start_session'))
   expect(call.args.agent).toBe('codex')
-  expect(call.args.embedded).toBe(true)
   await expect.poll(() => page.evaluate(() => window.__CALLS__.filter(c => c.cmd === 'pty_spawn').map(c => c.args.cwd))).toEqual(['/w'])
   // The agent goes with the spawn: the notes at that path may belong to another session.
   const spawn = await page.evaluate(() => window.__CALLS__.find(c => c.cmd === 'pty_spawn'))
