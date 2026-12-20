@@ -157,6 +157,10 @@
     // the timeout path rather than to a lost session.
     notesClosedSince: (notesPath, since) =>
       invoke('notes_closed_since', { notesPath: notesPath || '', sinceMs: since || 0 }).catch(() => false),
+    // Has /save-session written a new history line since `since` (ms)? Polled by Restart on
+    // a running session before it kills the terminal. false on error = "not yet".
+    notesSavedSince: (notesPath, since) =>
+      invoke('notes_saved_since', { notesPath: notesPath || '', sinceMs: since || 0 }).catch(() => false),
     // Stamp a close marker directly into notes.md (guaranteed-close fallback when
     // /ao:close-session produced no fresh wrap-up). Moves the session to Closed.
     // sinceMs = when this Close began: a close written since then is not doubled, an older

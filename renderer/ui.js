@@ -1190,10 +1190,6 @@ function resumeBtn(s) {
   return `<button class="act-verb primary" data-open-resume data-session="${escapeHtml(s.sessionId)}" data-cwd="${escapeHtml(s.cwd || '')}" data-notes="${escapeHtml(s.notesPath || '')}"
            data-tip="Resume this session">${svgIcon('<polygon points="6 3 20 12 6 21 6 3"/>')}Resume</button>`
 }
-// Restart rebuilds the session from its notes instead of its transcript. It is only
-// offered when Resume is NOT possible (no session id, or the .jsonl is gone) — where
-// Resume works it is strictly better, and a compaction already resets the context, so
-// two buttons only made the choice harder.
 // Close as a labelled verb, for the detail panel's Actions row. The list card carries the
 // same action as a hover icon; here it sits next to Resume, which is where you look after
 // deciding a stale session is done.
@@ -1203,12 +1199,31 @@ function closeVerb(s) {
            data-tip="Wrap it up and move it to Closed">${svgIcon('<path d="M21.801 10A10 10 0 1 1 17 3.335"/><path d="m9 11 3 3L22 4"/>')}Close</button>`
 }
 
+// Restart rebuilds the session from its notes in a fresh conversation. Unlike Resume it
+// does not need the transcript, so it is offered on every session that has notes — closed,
+// paused or running — instead of only once the transcript is gone. Who gets it, and why a
+// running one may be disabled, is decided in lib/restart-model.js.
+const ICON_RESTART = svgIcon('<path d="M3 12a9 9 0 1 0 9-9 9 9 0 0 0-6.36 2.64L3 8"/><path d="M3 3v5h5"/>')
+function restartVerdict(s) {
+  return window.CSMRestart.verdict(s, { slug: slugOf(s), agent: agentOf(s), termKey: pinTerminalKey(s) })
+}
+function restartAttrs(s, v) {
+  return `data-open-restart${v.running ? ' data-restart-running' : ''} data-restore-slug="${escapeHtml(slugOf(s))}" data-restore-sid="${escapeHtml(s.sessionId || '')}" data-cwd="${escapeHtml(s.cwd || '')}" data-notes="${escapeHtml(s.notesPath || '')}"`
+}
 function restartBtn(s) {
-  if (canResume(s) || s.collab) return ''
-  const slug = slugOf(s)
-  if (!slug) return ''
-  return `<button class="act-verb" data-open-restart data-restore-slug="${escapeHtml(slug)}" data-restore-sid="${escapeHtml(s.sessionId || '')}" data-cwd="${escapeHtml(s.cwd || '')}" data-notes="${escapeHtml(s.notesPath || '')}"
-           data-tip="Restart from notes">${svgIcon('<path d="M3 12a9 9 0 1 0 9-9 9 9 0 0 0-6.36 2.64L3 8"/><path d="M3 3v5h5"/>')}Restart</button>`
+  const v = restartVerdict(s)
+  if (!v.show) return ''
+  if (!v.enabled) return `<button class="act-verb" disabled data-tip="${escapeHtml(v.why)}">${ICON_RESTART}Restart</button>`
+  return `<button class="act-verb" ${restartAttrs(s, v)}
+           data-tip="${v.running ? 'Save, then restart from notes' : 'Restart from notes'}">${ICON_RESTART}Restart</button>`
+}
+// The same action as an icon, for the header bar shown while the embedded terminal is open.
+function restartPill(s) {
+  const v = restartVerdict(s)
+  if (!v.show) return ''
+  if (!v.enabled) return `<button class="act" disabled aria-label="Restart from notes" data-tip="${escapeHtml(v.why)}">${ICON_RESTART}</button>`
+  return `<button class="act" ${restartAttrs(s, v)} aria-label="Restart from notes"
+           data-tip="${v.running ? 'Save, then restart from notes' : 'Restart from notes'}">${ICON_RESTART}</button>`
 }
 
 // The thread of a collab 0.21.0 ran (the headless collab is gone): one entry per turn, a
@@ -1266,7 +1281,7 @@ function renderDetailPanel(s, tab = 'running') {
     : ''
   const sync = syncBtn(s)
   const headerActions = termOpen
-    ? [infoPill(), ticketPill(s), prPill(s), sync, notesPill(s.notesPath), boardPill(s), editBtn].filter(Boolean).join('')
+    ? [infoPill(), ticketPill(s), prPill(s), restartPill(s), sync, notesPill(s.notesPath), boardPill(s), editBtn].filter(Boolean).join('')
     : ''
   setHtml(headerEl, `
     <div class="detail-header-row">
@@ -1497,17 +1512,17 @@ function sessionMenuRows(s) {
     // Its agents run headless: nothing to resume, restart, open or pause in a terminal.
     const why = 'A collab has no terminal: its agents run headless'
     rows.push(row('', '', 'Resume in terminal', why), row('', '', 'Pause', why))
-  } else if (canResume(s)) {
-    rows.push(row('terminal-toggle-btn',
-      `data-session="${escapeHtml(s.sessionId)}" data-cwd="${escapeHtml(s.cwd || '')}" data-notes="${escapeHtml(s.notesPath || '')}"`,
-      'Resume in terminal'))
   } else {
-    const slug = slugOf(s)
-    rows.push(slug
-      ? row('terminal-toggle-btn',
-          `data-session="${escapeHtml(s.sessionId || slug)}" data-cwd="${escapeHtml(s.cwd || '')}" data-restart-slug="${escapeHtml(slug)}" data-notes="${escapeHtml(s.notesPath || '')}"`,
-          'Restart from notes')
-      : row('', '', 'Resume in terminal', 'No transcript and no notes folder to restart from'))
+    if (canResume(s)) {
+      rows.push(row('terminal-toggle-btn',
+        `data-session="${escapeHtml(s.sessionId)}" data-cwd="${escapeHtml(s.cwd || '')}" data-notes="${escapeHtml(s.notesPath || '')}"`,
+        'Resume in terminal'))
+    }
+    // Restart follows the same rule as the Restart buttons (lib/restart-model.js), so a
+    // running session gets the save-then-restart flow here too.
+    const v = restartVerdict(s)
+    if (v.show) rows.push(v.enabled ? row('', restartAttrs(s, v), 'Restart from notes') : row('', '', 'Restart from notes', v.why))
+    else if (!canResume(s)) rows.push(row('', '', 'Resume in terminal', 'No transcript and no notes folder to restart from'))
   }
   if (!s.collab) {
     rows.push(canPause(s)
@@ -2079,6 +2094,68 @@ function pauseSession(sid, notes) {
   }
 }
 
+// Restart a RUNNING session that lives in the app's own terminal. Two conversations must
+// never share one notes.md, and the fresh one rebuilds from what the notes say, so the old
+// one first types /save-session into its pty and the restart waits until that has written a
+// new Session-history line. Only then is the pty killed and the restart launched in the same
+// embedded terminal (whatever the "open in" preference says: the old one lived here).
+// If the save never lands (a plan-mode session, a stuck turn), the user decides.
+const RESTART_POLL_MS = 2000
+const RESTART_SAVE_TIMEOUT_MS = 3 * 60 * 1000
+const restartsPending = new Set()
+function clearBanner() {
+  const el = document.getElementById('sync-banner')
+  if (el) { el.hidden = true; el.innerHTML = '' }
+}
+async function restartRunning(s) {
+  const L = window.CSMSkillLaunch
+  const notes = s.notesPath || ''
+  const slug = slugOf(s)
+  const name = s.name || 'this session'
+  const say = (text) => { if (window.showBanner) window.showBanner(text) }
+  if (!notes || !slug || !window.confirmAction || !window.api.notesSavedSince || restartsPending.has(notes)) return
+  const key = pinTerminalKey(s)
+  if (!key) return
+  // Typing into a turn that is working or waiting on an answer would corrupt it.
+  const d = L.decide('save-session', pinCtxFor(s))
+  if (d.mode === 'blocked') return say(d.reason)
+  const choice = await window.confirmAction({
+    title: 'Restart session',
+    body: `Restart "${name}"? It saves its notes first, then its conversation ends and a fresh one starts from those notes in this terminal.`,
+    confirmLabel: 'Save and restart',
+  })
+  if (choice !== 'confirm' || restartsPending.has(notes)) return
+  restartsPending.add(notes)
+  const since = Date.now()
+  window.api.ptyInput(key, d.input)
+  say(`Saving "${name}" before restart…`)
+  try {
+    let saved = false
+    while (!saved && Date.now() - since < RESTART_SAVE_TIMEOUT_MS) {
+      await new Promise(r => setTimeout(r, RESTART_POLL_MS))
+      // The user paused or closed the terminal meanwhile: nothing left to restart.
+      if (window.hasLiveTerminal && !window.hasLiveTerminal(key)) return clearBanner()
+      saved = await window.api.notesSavedSince(notes, since)
+    }
+    if (!saved) {
+      clearBanner()
+      const again = await window.confirmAction({
+        title: 'Save did not finish',
+        body: `"${name}" did not write its notes within 3 minutes. Restarting now rebuilds from the notes as they are, and anything unsaved is lost.`,
+        confirmLabel: 'Restart anyway',
+      })
+      if (again !== 'confirm') return
+    }
+    clearBanner()
+    window.killTerminal(key)
+    toListForEmbedded()
+    window.toggleEmbeddedTerminal(s.sessionId || slug, s.cwd || '', slug, notes)
+    if (window.refreshSessions) window.refreshSessions()
+  } finally {
+    restartsPending.delete(notes)
+  }
+}
+
 // Sync: the one place the app talks to the network, and only because you clicked. `el`,
 // when the click came from a button, shows the run as busy.
 function syncSession({ notes, cwd, known }, el) {
@@ -2333,6 +2410,11 @@ function installDelegatedHandlers() {
     const restartEl = e.target.closest('[data-open-restart]')
     if (restartEl) {
       e.stopPropagation()
+      if (restartEl.hasAttribute('data-restart-running')) {
+        const live = sessionByNotes(restartEl.dataset.notes || '')
+        if (live) restartRunning(live)
+        return
+      }
       routeRestart(restartEl.dataset.restoreSlug, restartEl.dataset.restoreSid || '', restartEl.dataset.cwd || '', restartEl.dataset.notes || '')
       return
     }

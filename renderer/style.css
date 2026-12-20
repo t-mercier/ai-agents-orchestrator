@@ -1778,6 +1778,7 @@ button.ticket-tag:hover { color: var(--accent); background: rgba(var(--accent-rg
 .act-verb { display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 12px; border-radius: 9px; border: 0.5px solid var(--card-border); background: rgba(var(--tint), 0.05); color: var(--text-primary); font-family: var(--font); font-size: 12px; font-weight: 600; cursor: pointer; transition: background 0.12s, border-color 0.12s; }
 .act-verb svg { width: 14px; height: 14px; }
 .act-verb:hover { background: rgba(var(--tint), 0.09); border-color: rgba(var(--tint), 0.22); }
+.act-verb:disabled, .act:disabled { opacity: 0.4; cursor: default; }
 .act-verb.primary { color: var(--accent); background: rgba(var(--accent-rgb), 0.14); border-color: rgba(var(--accent-rgb), 0.4); }
 .act-verb.primary:hover { background: rgba(var(--accent-rgb), 0.22); border-color: var(--accent); }
 .act-sep { width: 1px; height: 20px; background: var(--card-border); margin: 0 2px; align-self: center; flex-shrink: 0; }
