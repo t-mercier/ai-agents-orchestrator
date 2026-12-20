@@ -9,12 +9,25 @@ and this project aims to follow [Semantic Versioning](https://semver.org/).
 > section to the version + date and start a fresh **[Unreleased]** above it.
 
 ## [Unreleased]
+
+## [0.31.0] - 2026-12-20
 ### Added
+- **Restart at any time.** Running, paused and closed sessions now offer Restart, in the
+  header bar, the Actions row and the right-click menu. On a running session it asks first,
+  saves the notes with `/ao:save-session`, then starts a fresh conversation from those notes
+  in the same terminal. Before, Restart only appeared once the conversation was gone.
+- **Pick the model per session.** New session has a model picker for Claude sessions. The
+  choice is saved in the session's notes and used again on Restart and Resume, over the
+  default model in Settings.
 - **The usage bar shows what a session costs.** Next to the context bar: the selected
   session's context size, its cost and today's cost across every session, at list prices
   and read from the transcripts. The context size turns orange from 150k tokens and red
   from 300k, since every message re-reads all of it; past 200k its tooltip suggests saving
   the session and starting a fresh one.
+### Fixed
+- **Quitting the app ends the sessions it runs.** After Cmd+Q, or the restart that installs
+  an update, a session could stay alive with no terminal, and its next Resume was refused
+  as already running.
 ### Removed
 - **Opening a session in an external terminal.** New, Resume and Restart always run in the
   app's own terminal: the "Embedded / Terminal" toggle, the "Open in external terminal" menu
