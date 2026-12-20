@@ -272,7 +272,7 @@ fn derive(user: &Value) -> Value {
         // Empty = send no `--model`, so `claude` uses ~/.claude/settings.json. See
         // pty::model_flag: the app used to force opus[1m] and silently override it.
         "claudeModel": user.get("claudeModel").and_then(Value::as_str).unwrap_or("").trim(),
-        // Eco mode: stored only for now; a later change makes subagents use cheaper models.
+        // Eco mode: sessions launched with it on run their subagents on Sonnet (pty.rs).
         // It never changes the main session's model. Off unless explicitly true.
         "ecoMode": user.get("ecoMode").and_then(Value::as_bool).unwrap_or(false),
         // The agent ＋New starts with, and the model a Codex or Copilot session runs on
@@ -855,7 +855,7 @@ mod tests {
         assert!(validate(&c).is_ok());
         assert!(derive(&c).get("terminalApp").is_none());
         let v1 = json!({ "terminalApp": "terminal", "categories": [] });
-        assert!(migrate_v1_value(&v1).map_or(true, |m| m.get("terminalApp").is_none()));
+        assert!(migrate_v1_value(&v1).is_none_or(|m| m.get("terminalApp").is_none()));
     }
 
     #[test]
