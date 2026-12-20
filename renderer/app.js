@@ -235,7 +235,6 @@ window.SHORTCUT_ACTIONS = [
   { id: 'listView', label: 'List view', run: () => setViewMode('list') },
   { id: 'boardView', label: 'Board view', run: () => setViewMode('board') },
   { id: 'resume', label: 'Resume in terminal', session: ['Resume in terminal', 'Restart from notes'] },
-  { id: 'external', label: 'Open in external terminal', session: ['Open in external terminal'] },
   { id: 'pause', label: 'Pause', session: ['Pause'] },
   { id: 'sync', label: 'Sync tickets and pull requests', session: ['Sync tickets and pull requests'] },
   { id: 'addToBoard', label: 'Add to board…', session: ['Add to board…'] },
@@ -855,15 +854,6 @@ window.sessionNameFor = (sid) => {
   const s = (window._lastSessions || []).find(x => x.sessionId === sid)
   return (s && s.name) || 'This session'
 }
-window.sessionPidFor = (sid) => {
-  const s = (window._lastSessions || []).find(x => x.sessionId === sid)
-  return (s && s.pid) || 0
-}
-
-// Sticky open destination (Embedded vs external Terminal), shared by Resume/Restart.
-// localStorage like the other appearance prefs → folds into durable storage (#18).
-window.getOpenIn = () => (localStorage.getItem('csm.openIn') === 'terminal' ? 'terminal' : 'embedded')
-window.setOpenIn = (v) => localStorage.setItem('csm.openIn', v === 'terminal' ? 'terminal' : 'embedded')
 
 // Promise-based confirm dialog. Resolves 'confirm' | 'extra' | 'cancel'. The
 // optional extra button (extraLabel) sits between Cancel and the primary action.
@@ -1106,9 +1096,6 @@ function openNewSession(category) {
   populateNewSessionCategories()   // refresh (scope toggle + config may have changed)
   const sel = document.getElementById('ns-category')
   if (category && sel && [...sel.options].some(o => o.value === category)) { sel.value = category; syncPrField() }
-  // Render the Embedded/Terminal destination toggle reflecting the current pref.
-  const destEl = document.getElementById('ns-dest')
-  if (destEl && window.destinationToggle) destEl.innerHTML = window.destinationToggle()
   newSessionModal.showModal()
   document.getElementById('ns-name').focus()
 }
@@ -1140,7 +1127,7 @@ newSessionModal.addEventListener('click', async (e) => {
 })
 
 // Submit: validate, start (Rust pre-flights repo/branch), and ONLY close on
-// success — failures (bad branch/repo) surface inline since the iTerm tab can't.
+// success — failures (bad branch/repo) surface inline in the form.
 document.getElementById('new-session-form').addEventListener('submit', async (e) => {
   e.preventDefault()
   hideNsError()
@@ -1156,10 +1143,6 @@ document.getElementById('new-session-form').addEventListener('submit', async (e)
   // Space the session launches under — only meaningful when >1 space (the picker is
   // shown); empty otherwise, in which case start_session uses the category's own root.
   const root = (configRoots().length > 1) ? nsRoot : ''
-  // Destination: shared sticky pref (csm.openIn, same toggle as Resume/Restart). NOTE the
-  // pref defaults to 'embedded', so +New now defaults to the in-app terminal — a change
-  // from its historical always-iTerm behaviour. The modal toggle shows the current pick.
-  // 'terminal' = external iTerm tab (the old behaviour).
   // The agent list may still be arriving (a login shell per CLI); the choice waits for it.
   // If it appears only now, the person has not seen it: let them pick before starting.
   const choiceWasShown = !document.getElementById('ns-agent-field').hidden
@@ -1170,9 +1153,7 @@ document.getElementById('new-session-form').addEventListener('submit', async (e)
   }
   const agentSel = document.getElementById('ns-agent')
   const agent = agentSel && !document.getElementById('ns-agent-field').hidden ? agentSel.value : 'claude'
-  // Codex and Copilot sessions run in the app's terminal: it is where the app sees them.
-  const embedded = agent !== 'claude' || !!(window.getOpenIn && window.getOpenIn() === 'embedded')
-  const res = await launchNewSession({ category, name, ticket, startIn, branch, prLink, root, embedded, agent })
+  const res = await launchNewSession({ category, name, ticket, startIn, branch, prLink, root, agent })
   if (!res || !res.ok) {
     showNsError('Could not start: ' + ((res && res.error) || 'unknown error'))
     return
@@ -1180,12 +1161,12 @@ document.getElementById('new-session-form').addEventListener('submit', async (e)
   newSessionModal.close()
 })
 
-// Starts a session and, when it runs in the app, opens its terminal. Shared by +New and by
+// Starts a session and opens its terminal in the app. Shared by +New and by
 // Brutus's Start button, so both go through the same backend checks.
-async function launchNewSession({ category, name, ticket, startIn, branch, prLink, root, embedded, agent }) {
-  const res = await window.api.startSession({ category, name, ticket, startIn, branch, prLink, root, embedded, agent: agent === 'claude' ? null : agent })
+async function launchNewSession({ category, name, ticket, startIn, branch, prLink, root, agent }) {
+  const res = await window.api.startSession({ category, name, ticket, startIn, branch, prLink, root, agent: agent === 'claude' ? null : agent })
   if (!res || !res.ok) return res
-  if (embedded && res.command && res.notesPath && window.openTerminalPane) {
+  if (res.command && res.notesPath && window.openTerminalPane) {
     // Run it in the embedded terminal, keyed by the notesPath the skill WILL create — which
     // is the session's eventual sessionKey, so when the poll discovers it the card links to
     // this same pty (no re-key; pty_spawn's guard blocks a double-client). Seed a synthetic
@@ -1211,11 +1192,10 @@ async function launchNewSession({ category, name, ticket, startIn, branch, prLin
 }
 
 // Brutus's Start button: starts the session he recapped, with no dialog. The space is the
-// first one that has the category; the agent and the destination are the person's defaults.
+// first one that has the category; the agent is Claude.
 window.startSessionFromBrutus = async ({ category, name, ticket, prLink }) => {
   const root = configRoots().length > 1 ? (configRoots().find(r => categoriesForRoot(r).includes(category)) || '') : ''
-  const embedded = !!(window.getOpenIn && window.getOpenIn() === 'embedded')
-  return launchNewSession({ category, name, ticket: ticket || '', startIn: '', branch: '', prLink: prLink || '', root, embedded, agent: 'claude' })
+  return launchNewSession({ category, name, ticket: ticket || '', startIn: '', branch: '', prLink: prLink || '', root, agent: 'claude' })
 }
 
 // Filter popover (delegated): open button, per-space + per-category toggle, clear-all.

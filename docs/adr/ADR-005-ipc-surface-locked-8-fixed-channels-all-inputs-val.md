@@ -3,6 +3,8 @@
 > ⚠️ **Historical — pre-Tauri (Electron era).** Kept as a decision record. The app has since migrated to Tauri; see [ARCHITECTURE.md](./ARCHITECTURE.md) for the current design.
 
 
+> **Update 2026-12-19:** the external-terminal path described here (opening a session in iTerm or Terminal.app) was removed. The app now uses only its embedded terminal; `open_in_terminal`, `restore_session` and the `terminalApp` setting no longer exist.
+
 **Status:** APPROVED
 
 ## Context

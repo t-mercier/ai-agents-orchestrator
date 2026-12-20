@@ -1,13 +1,11 @@
-// Settings: Terminal tab — external terminal app (config) + embedded terminal prefs (live).
+// Settings: Terminal tab — embedded terminal prefs (live).
 ;(function () {
   const modal = document.getElementById('settings-modal')
   if (!modal) return
   const $ = (id) => document.getElementById(id)
 
   // ── Terminal appearance (localStorage via terminal.js; applies live) ──
-  function populateTerminalPrefs(cfg) {
-    // Without this the select sat on its first option, and every Save reset the app.
-    if ($('set-terminal')) $('set-terminal').value = ((cfg || window.CSM_CONFIG || {}).terminalApp) || ''
+  function populateTerminalPrefs() {
     if (!window.getTerminalPrefs) return
     const p = window.getTerminalPrefs()
     if ($('set-term-theme')) $('set-term-theme').value = p.theme
@@ -34,14 +32,8 @@
     if (el) el.addEventListener('change', pushTerminalPrefs)
   })
 
-  // Collect terminal app (config field).
-  function collectTerminal(out) {
-    out.terminalApp = $('set-terminal').value
-  }
-
-  // Register populate (for embedded prefs) and collect (for terminal app config).
+  // Nothing to collect: these prefs live in localStorage and apply immediately.
   window.CSMSettings.register({
     populate: populateTerminalPrefs,
-    collect: collectTerminal,
   })
 })()

@@ -226,7 +226,6 @@ fn derive(user: &Value) -> Value {
         .and_then(Value::as_str)
         .unwrap_or("")
         .to_string();
-    let terminal_app = user.get("terminalApp").and_then(Value::as_str).unwrap_or("").to_string();
 
     // Derive scanDirs (root's path + /<CAT>), order, colorMap.
     let mut scan_dirs = Vec::new();
@@ -273,7 +272,6 @@ fn derive(user: &Value) -> Value {
         "mainAgent": main_agent_of(user),
         "codexModel": agent_model_of(user, "codexModel"),
         "copilotModel": agent_model_of(user, "copilotModel"),
-        "terminalApp": terminal_app,
         // Brutus: always present and already normalised, so no reader has to guess.
         "assistant": assistant_of(user),
         // The Dock icon badge (dock.rs): always present, a plain boolean.
@@ -534,7 +532,6 @@ fn migrate_v1_value(raw: &Value) -> Option<Value> {
             .and_then(|o| o.get("enabled")).cloned().unwrap_or(json!(false)) },
         "ticketBaseUrl": raw.get("ticketBaseUrl").cloned().unwrap_or(json!("")),
         "claudeModel": raw.get("claudeModel").cloned().unwrap_or(json!("")),
-        "terminalApp": raw.get("terminalApp").cloned().unwrap_or(json!("")),
         "migratedToV2": true,
     }))
 }
@@ -829,6 +826,18 @@ mod tests {
             "categories": [{"name":"FEAT","color":"#aaaaaa","root":"Work"}]
         });
         assert_eq!(derive(&neither)["knowledge"]["enabled"], false);
+    }
+
+    // The external terminal was removed on 2026-12-19. A config saved before that still carries
+    // `terminalApp` (and a v1 one too): it must load, validate, and no longer be exposed.
+    #[test]
+    fn a_config_with_the_removed_terminal_app_key_loads_and_drops_it() {
+        let mut c = default_config();
+        c["terminalApp"] = json!("iterm");
+        assert!(validate(&c).is_ok());
+        assert!(derive(&c).get("terminalApp").is_none());
+        let v1 = json!({ "terminalApp": "terminal", "categories": [] });
+        assert!(migrate_v1_value(&v1).map_or(true, |m| m.get("terminalApp").is_none()));
     }
 
     #[test]

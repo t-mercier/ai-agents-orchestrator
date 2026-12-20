@@ -244,7 +244,7 @@ mod tests {
         assert_eq!(AgentId::Copilot.skill_invocation("wrap-session", " /n.md id "), "/wrap-session /n.md id");
     }
 
-    // The Claude lines are byte-for-byte what open_in_terminal, pty_spawn, start_session,
+    // The Claude lines are byte-for-byte what pty_spawn, start_session,
     // wrap_session and import built before this module, so moving a call site here cannot
     // change a Claude launch.
     #[test]

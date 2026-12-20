@@ -40,12 +40,9 @@ The one thing worth getting straight:
 
 > Whichever you use, the terminal opens at the **root of the session's space** — the folder you picked for that space in Settings. One rule for every session, so moving a space moves its sessions with it.
 
-Each can open **in the app's embedded terminal** or **in your own terminal**, with the toggle next to the button.
-
-**Prefer the embedded one.** The whole point of the app is to stop juggling a dozen
-terminal windows: every session gets its own terminal *inside* the app, and switching
-sessions is a click. Opening in your own terminal still works — but you're back to
-hunting for the right window, which is the problem this replaces.
+Each opens **in the app's embedded terminal**. The whole point of the app is to stop
+juggling a dozen terminal windows: every session gets its own terminal *inside* the app,
+and switching sessions is a click.
 
 ## Bringing in sessions you started outside the app
 
@@ -116,8 +113,8 @@ out in.
 
 Resuming a session doesn't attach to a running one: `claude --resume` starts a **second
 process** on the same conversation, and from there the two diverge. If the app warns you
-that a session is already running, take **Reveal window** to jump to the existing one
-rather than *Open anyway* — the warning exists precisely to stop you forking your own work.
+that a session is already running, cancel and go back to the existing one rather than
+*Open anyway* — the warning exists precisely to stop you forking your own work.
 
 ## Why this matters: notes that beat "compaction"
 

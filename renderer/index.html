@@ -38,12 +38,12 @@
   <!-- Sync all progress and receipt (app.js runSyncAll). Same shape as the skills notice. -->
   <div id="sync-banner" class="skills-banner" hidden></div>
 
-  <!-- New-session backoffice: collects inputs, then launches `claude` + /ao:start-session
-       in iTerm. The app writes nothing itself (ADR-001/012). -->
+  <!-- New-session backoffice: collects inputs, then runs `claude` + /ao:start-session
+       in the app's terminal. The app writes nothing itself (ADR-001/012). -->
   <dialog id="new-session-modal" class="modal">
     <form method="dialog" class="modal-form" id="new-session-form">
       <h2 class="modal-title">Start a new session</h2>
-      <p class="modal-hint" id="ns-intro">Launches <code>claude</code> in iTerm and runs <code>/ao:start-session</code>. The session files are created by Claude Code, not this app.</p>
+      <p class="modal-hint" id="ns-intro">Launches <code>claude</code> in the app's terminal and runs <code>/ao:start-session</code>. The session files are created by Claude Code, not this app.</p>
 
       <!-- Space picker — shown only when more than one space is configured (toggled in
            app.js). Filters the category list to that space's categories, and decides
@@ -99,13 +99,6 @@
         <span>PR to review <em>(GitHub PR URL)</em></span>
         <input id="ns-pr" type="text" placeholder="https://github.com/owner/repo/pull/123" autocomplete="off" spellcheck="false">
       </label>
-
-      <!-- Open destination: Embedded (in-app terminal) vs external Terminal. Shares the
-           same sticky pref (csm.openIn) as Resume/Restart; populated on open in app.js. -->
-      <div class="modal-field" id="ns-dest-field">
-        <span>Open in</span>
-        <div id="ns-dest"></div>
-      </div>
 
       <div id="ns-error" class="modal-error" hidden></div>
       <div class="modal-actions">
@@ -442,22 +435,8 @@
             </div>
           </section>
 
-          <!-- Terminal: external launcher app (config) + embedded-terminal appearance
-               (localStorage, applies live). -->
+          <!-- Terminal: embedded-terminal appearance (localStorage, applies live). -->
           <section class="settings-panel" data-settings-panel="terminal">
-            <div class="settings-section">
-              <label class="modal-field inline-field">
-                <span>Terminal app</span>
-                <!-- Which terminal "Resume" / +New / Restart launch into. Blank = system
-                     default (iTerm if installed, else Terminal.app). -->
-                <select id="set-terminal">
-                  <option value="">System default</option>
-                  <option value="terminal">Terminal</option>
-                  <option value="iterm">iTerm</option>
-                </select>
-              </label>
-              <p class="modal-hint">Which app “Resume” / ＋ New / Restart open into. The settings below style the in-app embedded terminal.</p>
-            </div>
             <div class="settings-section">
               <label class="modal-field inline-field">
                 <span>Colors</span>
