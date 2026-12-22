@@ -88,12 +88,12 @@
     // ── New-session launcher (src-tauri/src/lib.rs) ──
     // Launches NOTHING itself — returns { ok, command, notesPath } so the renderer can run
     // the command in an in-app pty keyed by notesPath.
-    startSession: ({ category, name, ticket, startIn, branch, prLink, root, agent, model, eco } = {}) =>
+    startSession: ({ category, name, ticket, startIn, branch, prLink, root, agent, model, mode } = {}) =>
       invoke('start_session', {
         category: category || '', name: name || '', ticket: ticket || '',
         startIn: startIn || '', branch: branch || '', prLink: prLink || '', root: root || '',
         agent: agent || null, model: model || null,
-        eco: typeof eco === 'boolean' ? eco : null,
+        mode: mode || null,
       })
         .then((res) => ({ ok: true, ...(res || {}) }))
         .catch((e) => ({ ok: false, error: String(e) })),

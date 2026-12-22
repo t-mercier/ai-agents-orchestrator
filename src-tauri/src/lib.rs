@@ -1,4 +1,5 @@
 mod config;
+mod model_mode;
 mod pty;
 mod reader;
 mod git;
@@ -241,9 +242,17 @@ fn session_model_of(model: Option<&str>) -> Result<Option<&str>, String> {
     }
 }
 
-/// ` --eco on|off` for the /start-session prompt.
-fn eco_arg(on: bool) -> &'static str {
-    if on { " --eco on" } else { " --eco off" }
+/// ` --mode max|balanced|eco` for the /start-session prompt, which records it in notes.md.
+fn mode_arg(mode: model_mode::ModelMode) -> String {
+    format!(" --mode {}", mode.as_str())
+}
+
+/// The mode a form asks for; absent = the global `modelMode`. Refuses an unknown name.
+fn session_mode_of(cfg: &serde_json::Value, mode: Option<&str>) -> Result<model_mode::ModelMode, String> {
+    match mode.map(str::trim).filter(|m| !m.is_empty()) {
+        None => Ok(model_mode::from_config(cfg)),
+        Some(m) => model_mode::ModelMode::parse(m).ok_or_else(|| format!("not a model mode: {m}")),
+    }
 }
 
 /// ` --model <id>` for the /start-session prompt, empty for "follow Settings".
@@ -394,9 +403,9 @@ fn start_session(
     agent: Option<String>,
     // A model for this session alone (Claude only); empty/absent = follow `claudeModel`.
     model: Option<String>,
-    // Eco mode for this session; absent = the global `ecoMode`. Claude only; stored in the
-    // notes (`eco_mode:`), not acted on yet.
-    eco: Option<bool>,
+    // Model mode for this session (max, balanced or eco); absent = the global `modelMode`.
+    // Claude only; recorded in the notes (`model_mode:`) so Restart and Resume reuse it.
+    mode: Option<String>,
 ) -> Result<serde_json::Value, String> {
     let agent = agents::AgentId::parse(agent.as_deref())?;
     let cfg = config::load();
@@ -490,8 +499,9 @@ fn start_session(
     // The skill records the model in notes.md so Restart and Resume reuse it.
     let session_model = session_model_of(model.as_deref())?;
     prompt.push_str(&model_arg(session_model));
-    prompt.push_str(eco_arg(eco.unwrap_or_else(|| config::eco_mode(&cfg))));
-    let model_flag = pty::model_flag_for(session_model);
+    let session_mode = session_mode_of(&cfg, mode.as_deref())?;
+    prompt.push_str(&mode_arg(session_mode));
+    let model_flag = pty::launch_flags_for(session_model, Some(session_mode));
     // Start NEW sessions in auto mode. /start-session must WRITE notes.md + register the
     // session in active-sessions.json — plan mode BLOCKS that (the skill aborts at its
     // mode check), so a +New in plan mode silently does nothing. `--permission-mode auto`
@@ -1720,9 +1730,14 @@ mod tests {
     }
 
     #[test]
-    fn eco_arg_always_states_the_choice() {
-        assert_eq!(super::eco_arg(true), " --eco on");
-        assert_eq!(super::eco_arg(false), " --eco off");
+    fn the_session_mode_comes_from_the_form_else_from_settings() {
+        use crate::model_mode::ModelMode;
+        let cfg = serde_json::json!({ "modelMode": "max" });
+        assert_eq!(super::session_mode_of(&cfg, None), Ok(ModelMode::Max));
+        assert_eq!(super::session_mode_of(&cfg, Some(" ")), Ok(ModelMode::Max));
+        assert_eq!(super::session_mode_of(&cfg, Some("eco")), Ok(ModelMode::Eco));
+        assert!(super::session_mode_of(&cfg, Some("eco; rm")).is_err());
+        assert_eq!(super::mode_arg(ModelMode::Balanced), " --mode balanced");
     }
 
     #[test]

@@ -35,20 +35,29 @@ fn model_flag_from(cfg: &serde_json::Value) -> String {
     }
 }
 
-/// Like `model_flag`, but a model the session itself carries (`model:` in its notes.md)
-/// wins over `claudeModel`. Order: per-session model > `claudeModel` > no flag. Used only
-/// by the interactive launches of one session (new, Restart, Resume); headless
+/// The flags one session launches with: its model (per-session model > the mode's model >
+/// `claudeModel` > none), then the mode's delegation instruction. A session with no
+/// recorded mode (started before modes existed) gets no instruction and no mode model.
+/// Used only by the interactive launches of one session (new, Restart, Resume); headless
 /// maintenance runs keep `model_flag`.
-pub fn model_flag_for(session_model: Option<&str>) -> String {
-    model_flag_with(&crate::config::load(), session_model)
+pub fn launch_flags_for(session_model: Option<&str>, mode: Option<crate::model_mode::ModelMode>) -> String {
+    let cfg = crate::config::load();
+    format!("{}{}", model_flag_with(&cfg, session_model, mode), crate::model_mode::prompt_flag(mode))
 }
 
-fn model_flag_with(cfg: &serde_json::Value, session_model: Option<&str>) -> String {
+fn model_flag_with(
+    cfg: &serde_json::Value,
+    session_model: Option<&str>,
+    mode: Option<crate::model_mode::ModelMode>,
+) -> String {
     // Re-validated here: notes.md is a file the user (or another tool) can edit, and the
     // value ends up on a command line.
     match session_model.map(str::trim).filter(|m| crate::advisors::valid_model(m)) {
         Some(m) => format!(" --model {}", shell_quote(m)),
-        None => model_flag_from(cfg),
+        None => match mode.and_then(|m| m.main_model()) {
+            Some(m) => format!(" --model {}", shell_quote(m)),
+            None => model_flag_from(cfg),
+        },
     }
 }
 
@@ -57,9 +66,14 @@ pub fn notes_model(content: &str) -> Option<String> {
     crate::reader::parse_frontmatter(content).get("model").cloned()
 }
 
-/// The per-session model recorded in the notes.md at `path`, if readable.
-pub fn model_of_notes(path: Option<&std::path::Path>) -> Option<String> {
-    path.and_then(|p| std::fs::read_to_string(p).ok()).and_then(|c| notes_model(&c))
+/// The per-session model and model mode recorded in the notes.md at `path`, if readable.
+pub fn model_of_notes(
+    path: Option<&std::path::Path>,
+) -> (Option<String>, Option<crate::model_mode::ModelMode>) {
+    match path.and_then(|p| std::fs::read_to_string(p).ok()) {
+        Some(c) => (notes_model(&c), crate::model_mode::notes_mode(&c)),
+        None => (None, None),
+    }
 }
 
 struct Session {
@@ -261,7 +275,7 @@ pub fn pty_spawn(
     let (agent, agent_notes) = resolve_agent(agent.as_deref(), notes_path.as_deref(), crate::notes_md_under_root)?;
     // The session's own model (notes.md `model:`) for a Claude Resume or Restart, read from
     // the notes path the renderer sends with both.
-    let session_model =
+    let (session_model, session_mode) =
         model_of_notes(notes_path.as_deref().and_then(|n| crate::notes_md_under_root(n).ok()).as_deref());
     let mut sessions = state.sessions.lock().unwrap();
     if let Some(existing) = sessions.get_mut(&session_id) {
@@ -330,7 +344,7 @@ pub fn pty_spawn(
             "cd {} && claude --resume {}{} --permission-mode auto{}",
             shell_quote(&cwd),
             shell_quote(&crate::resume_target(&session_id)),
-            model_flag_for(session_model.as_deref()),
+            launch_flags_for(session_model.as_deref(), session_mode),
             settings_arg,
         )
     } else {
@@ -340,7 +354,7 @@ pub fn pty_spawn(
         format!(
             "cd {} && claude{} --permission-mode auto{} {}",
             shell_quote(&cwd),
-            model_flag_for(session_model.as_deref()),
+            launch_flags_for(session_model.as_deref(), session_mode),
             settings_arg,
             shell_quote(&format!("/restart-session {restart_slug}")),
         )
@@ -518,13 +532,24 @@ mod tests {
         assert_eq!(model_flag_from(&json!({ "claudeModel": "" })), "");
         // Per-session model > claudeModel > no flag.
         let cfg = json!({ "claudeModel": "opus[1m]" });
-        assert_eq!(super::model_flag_with(&cfg, Some("sonnet")), " --model 'sonnet'");
-        assert_eq!(super::model_flag_with(&cfg, None), " --model 'opus[1m]'");
-        assert_eq!(super::model_flag_with(&json!({}), None), "");
-        assert_eq!(super::model_flag_with(&cfg, Some("--evil")), " --model 'opus[1m]'", "an invalid recorded model is ignored");
+        assert_eq!(super::model_flag_with(&cfg, Some("sonnet"), None), " --model 'sonnet'");
+        assert_eq!(super::model_flag_with(&cfg, None, None), " --model 'opus[1m]'");
+        assert_eq!(super::model_flag_with(&json!({}), None, None), "");
+        assert_eq!(super::model_flag_with(&cfg, Some("--evil"), None), " --model 'opus[1m]'", "an invalid recorded model is ignored");
         assert_eq!(super::notes_model("---\nname: x\nmodel: opus[1m]\n---\n"), Some("opus[1m]".to_string()));
         assert_eq!(super::notes_model("---\nname: x\n---\n"), None);
         assert_eq!(model_flag_from(&json!({ "claudeModel": "   " })), "");
+    }
+
+    #[test]
+    fn the_mode_model_sits_between_the_session_model_and_claude_model() {
+        use crate::model_mode::ModelMode;
+        let cfg = json!({ "claudeModel": "opus[1m]" });
+        assert_eq!(super::model_flag_with(&cfg, Some("haiku"), Some(ModelMode::Eco)), " --model 'haiku'");
+        assert_eq!(super::model_flag_with(&cfg, None, Some(ModelMode::Eco)), " --model 'sonnet'");
+        assert_eq!(super::model_flag_with(&cfg, None, Some(ModelMode::Max)), " --model 'opus'");
+        assert_eq!(super::model_flag_with(&cfg, None, Some(ModelMode::Balanced)), " --model 'opus[1m]'");
+        assert_eq!(super::model_flag_with(&json!({}), None, Some(ModelMode::Balanced)), "");
     }
 
     // `[1m]` is a glob to the shell; unquoted, the launch fails with no useful error.
