@@ -864,7 +864,7 @@ mod tests {
         assert!(validate(&c).is_ok());
         assert!(derive(&c).get("terminalApp").is_none());
         let v1 = json!({ "terminalApp": "terminal", "categories": [] });
-        assert!(migrate_v1_value(&v1).map_or(true, |m| m.get("terminalApp").is_none()));
+        assert!(migrate_v1_value(&v1).is_none_or(|m| m.get("terminalApp").is_none()));
     }
 
     #[test]
