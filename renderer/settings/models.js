@@ -90,7 +90,10 @@
   function populateModels(cfg) {
     const c = cfg || cfgNow()
     populateClaude()
-    if ($('set-eco')) $('set-eco').checked = c.ecoMode === true
+    if ($('set-mode')) {
+      $('set-mode').value = c.modelMode || (c.ecoMode === true ? 'eco' : 'balanced')
+      if (window.describeModelMode) window.describeModelMode($('set-mode'))
+    }
     if ($('set-main-agent')) $('set-main-agent').value = c.mainAgent || 'claude'
     for (const a of ['codex', 'copilot']) fillPick(a, [])
     const agents = window.knownAgents ? window.knownAgents() : Promise.resolve([])
@@ -117,7 +120,8 @@
     // Guard: an unpopulated select reports '', which would silently reset a chosen model.
     const model = $('set-model')
     out.claudeModel = model && model.options.length ? model.value : (c.claudeModel || '')
-    out.ecoMode = $('set-eco') ? $('set-eco').checked : (c.ecoMode === true)
+    out.modelMode = $('set-mode') ? $('set-mode').value : (c.modelMode || (c.ecoMode === true ? 'eco' : 'balanced'))
+    delete out.ecoMode // the 0.32 on/off switch, replaced by modelMode
     out.mainAgent = $('set-main-agent') ? $('set-main-agent').value : (c.mainAgent || 'claude')
     for (const a of ['codex', 'copilot']) {
       const typed = $(`set-${a}-model`)

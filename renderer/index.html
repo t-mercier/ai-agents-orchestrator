@@ -101,12 +101,17 @@
         <select id="ns-model"></select>
       </label>
 
-      <!-- Eco mode for this session: defaults to the Settings value, greyed for non-Claude
-           agents. Filled and toggled in app.js. -->
-      <label class="modal-field inline-field" id="ns-eco-field" title="Eco mode: your session keeps the model you chose. Subagents that would run on that model run on Sonnet instead, which saves usage when your session runs on Opus or Fable.">
-        <span>Eco mode</span>
-        <input id="ns-eco" type="checkbox">
+      <!-- Model mode for this session: defaults to the Settings value, greyed for non-Claude
+           agents. Toggled in app.js; the hint under it follows the choice. -->
+      <label class="modal-field inline-field" id="ns-mode-field">
+        <span>Model mode</span>
+        <select id="ns-mode" class="model-mode-select">
+          <option value="max">Max</option>
+          <option value="balanced">Balanced</option>
+          <option value="eco">Eco</option>
+        </select>
       </label>
+      <p class="modal-hint model-mode-hint" data-for="ns-mode"></p>
 
       <!-- REVIEW only: the GitHub PR being reviewed → shows a GitHub icon to open it. -->
       <label class="modal-field" id="ns-pr-field" hidden>
@@ -369,10 +374,14 @@
               <p class="modal-hint agent-status" id="set-claude-status"></p>
               <!-- Default Eco mode for new sessions; New session can change it per session. -->
               <label class="modal-field inline-field">
-                <span>Eco mode</span>
-                <input id="set-eco" type="checkbox">
+                <span>Model mode</span>
+                <select id="set-mode" class="model-mode-select">
+                  <option value="max">Max</option>
+                  <option value="balanced">Balanced</option>
+                  <option value="eco">Eco</option>
+                </select>
               </label>
-              <p class="modal-hint">Eco mode: your session keeps the model you chose. Subagents that would run on that model run on Sonnet instead, which saves usage when your session runs on Opus or Fable.</p>
+              <p class="modal-hint model-mode-hint" data-for="set-mode"></p>
               <label class="modal-field inline-field">
                 <span>Codex</span>
                 <select id="set-codex-model-pick"></select>

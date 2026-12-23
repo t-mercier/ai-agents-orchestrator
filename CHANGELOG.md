@@ -9,6 +9,13 @@ and this project aims to follow [Semantic Versioning](https://semver.org/).
 > section to the version + date and start a fresh **[Unreleased]** above it.
 
 ## [Unreleased]
+### Changed
+- **Three model modes replace the Eco switch.** Choose Max, Balanced or Eco in Settings
+  for every new session, or per session in New session. Max runs the session and its
+  subagents on Opus. Balanced, the default, keeps your model and hands routine steps to
+  cheaper ones. Eco runs the session on Sonnet and hands investigations and plans to Opus.
+  A model you pick for a session still wins. Sessions and settings that had Eco on move to
+  the new Eco.
 
 ## [0.32.1] - 2026-12-20
 ### Fixed
