@@ -9,6 +9,8 @@ and this project aims to follow [Semantic Versioning](https://semver.org/).
 > section to the version + date and start a fresh **[Unreleased]** above it.
 
 ## [Unreleased]
+
+## [0.33.0] - 2026-12-24
 ### Changed
 - **Three model modes replace the Eco switch.** Choose Max, Balanced or Eco in Settings
   for every new session, or per session in New session. Max runs the session and its
